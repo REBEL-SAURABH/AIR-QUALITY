@@ -6,14 +6,7 @@ const api = axios.create({ baseURL: API_URL })
 
 export const fetchPredictions = async () => (await api.get('/predictions')).data
 
-export const fetchDashboard = async () => {
-  const [stations, predictions] = await Promise.all([
-    api.get('/stations'),
-    fetchPredictions().catch(() => [])
-  ])
-
-  return { stations: stations.data.stations, predictions }
-}
+export const fetchStations = async () => (await api.get('/stations')).data.stations
 
 export const fetchHistory = async station => {
   const { data } = await api.get(

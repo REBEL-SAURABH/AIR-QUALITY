@@ -4,7 +4,7 @@ import {
   Menu, RefreshCw, Route, Wind, X
 } from 'lucide-react'
 import {
-  fetchDashboard, fetchHistory, fetchPrediction, fetchPredictions,
+  fetchHistory, fetchPrediction, fetchPredictions, fetchStations,
   predictionErrorMessage
 } from './api'
 import Analytics from './pages/Analytics'
@@ -38,18 +38,23 @@ export default function App() {
   const [predicting, setPredicting] = useState(false)
   const [error, setError] = useState('')
 
-  const loadDashboard = useCallback(
-    () => fetchDashboard()
-      .then(data => {
-        setStations(data.stations)
-        setPredictions(data.predictions)
+  // Loaded on its own: waiting for the slower station list could
+  // overwrite a newer list with an old one
+  const loadPredictions = useCallback(
+    () => fetchPredictions().then(setPredictions).catch(() => {}),
+    []
+  )
+
+  const loadStations = useCallback(
+    () => fetchStations()
+      .then(rows => {
+        setStations(rows)
 
         // Keep the selected station unless it is not in the database
         setStation(current =>
-          !data.stations.length ||
-          data.stations.some(item => item.stationId === current)
+          !rows.length || rows.some(item => item.stationId === current)
             ? current
-            : data.stations[0].stationId
+            : rows[0].stationId
         )
       })
       .catch(() => setError('Backend connection failed. Check Node.js server.'))
@@ -58,8 +63,9 @@ export default function App() {
   )
 
   useEffect(() => {
-    loadDashboard()
-  }, [loadDashboard])
+    loadStations()
+    loadPredictions()
+  }, [loadStations, loadPredictions])
 
   useEffect(() => {
     // Ignore a slow response if another station was selected meanwhile
@@ -81,7 +87,8 @@ export default function App() {
     setLoading(true)
     setError('')
     setReloads(count => count + 1)
-    loadDashboard()
+    loadStations()
+    loadPredictions()
   }
 
   const changeStation = id => {
@@ -96,8 +103,7 @@ export default function App() {
     try {
       const result = await fetchPrediction(station)
       setPrediction({ station, result })
-      // The forecast is already shown, so a failed list update is not an error
-      fetchPredictions().then(setPredictions).catch(() => {})
+      loadPredictions()
     } catch (err) {
       setError(`${station}: ${predictionErrorMessage(err)}`)
     } finally {
