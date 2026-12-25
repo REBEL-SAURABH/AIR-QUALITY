@@ -29,7 +29,7 @@ function haversine(a, b) {
 
 function calculateExposure(routeCoordinates, stations) {
   const nearby = stations
-    .filter(s => s.pm25 != null && Number.isFinite(Number(s.pm25)))
+    .filter(s => Number.isFinite(s.pm25) && !s.isOutdated)
     .map(station => {
       const distance = Math.min(
         ...routeCoordinates.map(point =>

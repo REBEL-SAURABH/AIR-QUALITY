@@ -110,7 +110,9 @@ export default function App() {
         rows.map(item => ({
           date: new Date(
             item.timestamp || item['From Date']
-          ).toLocaleDateString('en-IN'),
+          ).toLocaleString('en-IN', {
+            day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric'
+          }),
           pm: Number(
             item.pm25 ?? item['PM2.5 (ug/m3)']
           )
@@ -385,6 +387,9 @@ export default function App() {
 
                   <div className="air-note">
                     Selected station: {station}
+                    {history.length > 0 && (
+                      <><br />Observed: {history[history.length - 1].date}</>
+                    )}
                   </div>
 
                   <small>

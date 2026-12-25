@@ -1,5 +1,5 @@
 
-import { useEffect, useState , useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -21,6 +21,7 @@ const getPM25Color = (value) => {
 
 export default function IndiaMap() {
   const [stations, setStations] = useState([])
+  const [latestReadingTime, setLatestReadingTime] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -32,7 +33,10 @@ const [selectedState, setSelectedState] = useState('All')
         if (!res.ok) throw new Error('Failed to load stations')
         return res.json()
       })
-      .then(data => setStations(data.stations || []))
+      .then(data => {
+        setStations(data.stations || [])
+        setLatestReadingTime(data.latestReadingTime)
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
@@ -83,8 +87,9 @@ const filteredStations = stations.filter(station => {
   pathOptions={{
     color: getPM25Color(station.pm25),
     fillColor: getPM25Color(station.pm25),
-    fillOpacity: 0.85,
-    weight: 1
+    // Hollow circle = reading too old to compare with the others
+    fillOpacity: station.isOutdated ? 0.1 : 0.85,
+    weight: station.isOutdated ? 2 : 1
   }}
 >
   <Popup>
@@ -103,6 +108,9 @@ const filteredStations = stations.filter(station => {
         ? new Date(station.readingTime).toLocaleString('en-IN')
         : 'Unavailable'
     }
+    {station.isOutdated && (
+      <><br /><strong>Old reading: not comparable with newer ones</strong></>
+    )}
   </Popup>
 </CircleMarker>
         ))}
@@ -137,12 +145,16 @@ const filteredStations = stations.filter(station => {
   <span>🔴 Very Poor (121–250)</span>
   <span>🟥 Severe (250+)</span>
   <span>⚪ No Data</span>
+  <span>⭕ Hollow: old reading</span>
 </div>
 
       <p className="map-notice">
         Note: Locations are approximate city-level coordinates, not exact
-        monitoring station positions. This map shows station coverage,
-        not live pollution readings.
+        monitoring station positions. Readings are historical, not live
+        {latestReadingTime && (
+          <>; the newest is from {new Date(latestReadingTime).toLocaleDateString('en-IN')}</>
+        )}
+        . Hollow circles mark readings more than 30 days older than that.
       </p>
     </div>
   )

@@ -50,7 +50,8 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// GET all station locations
+// Readings this much older than the newest one are not comparable with it
+const OUTDATED_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 // GET station locations with latest historical PM2.5 readings
 app.get('/api/station-locations', async (req, res) => {
@@ -117,11 +118,23 @@ app.get('/api/station-locations', async (req, res) => {
       ])
     );
 
+    const newestTime = latestReadings.reduce(
+      (newest, item) => Math.max(newest, item.readingTime.getTime()),
+      0
+    );
+
     // Merge coordinates and readings
-    const updatedStations = stations.map(station => ({
-      ...station,
-      ...(readingMap.get(station.stationId) || {})
-    }));
+    const updatedStations = stations.map(station => {
+      const reading = readingMap.get(station.stationId);
+
+      return {
+        ...station,
+        ...reading,
+        isOutdated: reading
+          ? newestTime - reading.readingTime.getTime() > OUTDATED_AFTER_MS
+          : false
+      };
+    });
 
     res.json({
       success: true,
@@ -129,6 +142,7 @@ app.get('/api/station-locations', async (req, res) => {
       stationsWithReadings: updatedStations.filter(
         station => station.pm25 != null
       ).length,
+      latestReadingTime: newestTime ? new Date(newestTime) : null,
       stations: updatedStations
     });
 
