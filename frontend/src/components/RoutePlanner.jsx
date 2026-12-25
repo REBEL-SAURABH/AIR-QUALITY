@@ -163,7 +163,7 @@ export default function RoutePlanner() {
 
   return (
     <div className="route-planner">
-      <h2>AI-Powered Low-Pollution Route Planner</h2>
+      <h2>Low-Pollution Route Planner</h2>
       <p>Route selection based on available historical monitoring data.</p>
 
       <form onSubmit={findRoute} className="route-form">
