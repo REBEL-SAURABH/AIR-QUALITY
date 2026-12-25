@@ -104,7 +104,6 @@ export default function App() {
           )
         }))
         .filter(item => Number.isFinite(item.pm))
-        .reverse()
       )
     } catch {
       setHistory([])

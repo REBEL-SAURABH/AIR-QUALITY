@@ -253,9 +253,12 @@ app.get("/api/stations/:stationId/history", async (req, res) => {
     const records = await mongoose.connection
       .collection("historical_air_quality")
       .find({ stationId: req.params.stationId })
-      .sort({ timestamp: 1 })
+      .sort({ timestamp: -1 })
       .limit(100)
       .toArray();
+
+    // Newest 100 records, returned oldest to newest for charts
+    records.reverse();
 
     res.json({
       stationId: req.params.stationId,
