@@ -51,73 +51,53 @@ async function importData() {
     let batch = [];
     let total = 0;
 
-    await new Promise((resolve, reject) => {
-      fs.createReadStream(CSV_PATH)
-        .pipe(csv())
-        .on("data", async (row) => {
-          // Pause stream while processing batches
-          stream.pause();
+    const flushBatch = async () => {
+      if (!batch.length) return;
 
-          try {
-            const stationId = row.Station;
+      await collection.insertMany(batch, { ordered: false });
+      console.log("Imported records:", total);
+      batch = [];
+    };
 
-            if (
-              selectedStations.includes(stationId) &&
-              counts[stationId] < MAX_RECORDS_PER_STATION
-            ) {
-              const features = {};
+    // for await reads the next row only after the current one is handled,
+    // so rows do not pile up in memory while a batch is being saved
+    for await (const row of fs.createReadStream(CSV_PATH).pipe(csv())) {
+      const stationId = row.Station;
 
-              for (const [key, value] of Object.entries(row)) {
-                if (key !== "Station" && key !== "From Date") {
-                  const number = Number(value);
-                  features[key] =
-                    value === "" || !Number.isFinite(number)
-                      ? null
-                      : number;
-                }
-              }
+      if (
+        !selectedStations.includes(stationId) ||
+        counts[stationId] >= MAX_RECORDS_PER_STATION
+      ) {
+        continue;
+      }
 
-              const timestamp = new Date(row["From Date"]);
+      const timestamp = new Date(row["From Date"]);
+      if (Number.isNaN(timestamp.getTime())) continue;
 
-              if (!Number.isNaN(timestamp.getTime())) {
-                batch.push({
-                  stationId,
-                  timestamp,
-                  pm25: features["PM2.5 (ug/m3)"],
-                  features
-                });
+      const features = {};
 
-                counts[stationId]++;
-                total++;
-              }
-            }
+      for (const [key, value] of Object.entries(row)) {
+        if (key !== "Station" && key !== "From Date") {
+          const number = Number(value);
+          features[key] =
+            value === "" || !Number.isFinite(number) ? null : number;
+        }
+      }
 
-            if (batch.length >= BATCH_SIZE) {
-              const currentBatch = batch;
-              batch = [];
-              await collection.insertMany(currentBatch, { ordered: false });
-              console.log("Imported records:", total);
-            }
-          } catch (error) {
-            console.error("Import error:", error.message);
-          } finally {
-            stream.resume();
-          }
-        })
-        .on("end", async () => {
-          try {
-            if (batch.length) {
-              await collection.insertMany(batch, { ordered: false });
-            }
-            resolve();
-          } catch (error) {
-            reject(error);
-          }
-        })
-        .on("error", reject);
+      batch.push({
+        stationId,
+        timestamp,
+        pm25: features["PM2.5 (ug/m3)"],
+        features
+      });
 
-      const stream = fs.createReadStream(CSV_PATH);
-    });
+      counts[stationId]++;
+      total++;
+
+      if (batch.length >= BATCH_SIZE) await flushBatch();
+    }
+
+    await flushBatch();
 
     await collection.createIndex({ stationId: 1, timestamp: 1 });
 
