@@ -20,10 +20,10 @@ PM2.5 is fine dust that can reach deep into the lungs. AirGuard takes the last 2
 ## Features
 
 - **Forecast:** compare GA-KELM, BI-LSTM and the hybrid for a station
-- **India map:** station locations with their latest stored reading
+- **India map:** one circle per city, with the latest stored reading of each station
 - **Analytics:** recent PM2.5 trend of each station
 - **Model performance:** test results shown next to a simple baseline
-- **Route planner:** compares driving routes by past PM2.5 readings near them. It does not use the AI models
+- **Route planner:** compares driving routes by past PM2.5 readings near them. It suggests places as you type and does not use the AI models
 
 | Model performance | India map |
 |---|---|
@@ -153,5 +153,5 @@ venv\Scripts\python.exe ml/forecasting/plots.py
 
 - Forecasts cover the next hour only.
 - Sudden pollution spikes are still hard to predict.
-- 7 of the 447 stations have no known coordinates, so they are missing from the map. Some stations stopped reporting before March 2023; the map marks their readings as old.
+- 6 of the 447 stations are in small places with no reliable coordinates, so they are missing from the map. Some stations stopped reporting before March 2023; the map marks their readings as old.
 - Map locations are city-level, not exact station positions.

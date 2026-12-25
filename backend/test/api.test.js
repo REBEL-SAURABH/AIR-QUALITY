@@ -102,22 +102,22 @@ test("stations without coordinates are left out", async () => {
   const ids = body.stations.map((s) => s.stationId);
 
   assert.ok(ids.includes("BR001"));
-  assert.ok(!ids.includes("AS007"));
+  assert.ok(!ids.includes("CG011"));
   assert.ok(body.stations.every((s) => s.latitude && s.longitude));
 });
 
 test("the station list includes city and state, also without coordinates", async () => {
   latest = [
     { stationId: "DL001", totalRecords: 2000 },
-    { stationId: "AS007", totalRecords: 300 },
+    { stationId: "CG011", totalRecords: 300 },
     { stationId: "XX999", totalRecords: 1 }
   ];
   const { body } = await get("/api/stations");
-  const [delhi, byrnihat, unknown] = body.stations;
+  const [delhi, tumidih, unknown] = body.stations;
 
   assert.equal(delhi.city, "Delhi");
   assert.equal(delhi.state, "Delhi");
-  assert.equal(byrnihat.state, "Assam");
+  assert.equal(tumidih.state, "Chhattisgarh");
   assert.deepEqual(unknown, { stationId: "XX999", totalRecords: 1 });
 });
 

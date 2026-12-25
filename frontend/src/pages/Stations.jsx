@@ -1,16 +1,12 @@
 import { useState } from 'react'
 import { MapPin, Search } from 'lucide-react'
 import StationTable from '../components/StationTable'
+import { matchesSearch } from '../format'
 
 export default function Stations({ stations, station, onSelect }) {
   const [search, setSearch] = useState('')
 
-  // Every typed word must appear somewhere, so "delhi ito" also works
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = stations.filter(({ stationId, city, state, location }) => {
-    const text = [stationId, city, state, location].join(' ').toLowerCase()
-    return words.every(word => text.includes(word))
-  })
+  const matches = stations.filter(station => matchesSearch(station, search))
 
   return (
     <div className="panel">

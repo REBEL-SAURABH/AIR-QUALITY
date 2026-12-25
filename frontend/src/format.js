@@ -32,3 +32,11 @@ export const stationName = station => {
     ? `${city}, ${area} (${stationId})`
     : `${city} (${stationId})`
 }
+
+// Every typed word must appear somewhere, so "delhi ito" also works
+export const matchesSearch = (station, search) => {
+  const { stationId, city, state, location } = station
+  const text = [stationId, city, state, location].join(' ').toLowerCase()
+
+  return search.toLowerCase().split(/\s+/).every(word => text.includes(word))
+}

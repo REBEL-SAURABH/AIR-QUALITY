@@ -551,8 +551,51 @@ footer {
 }
 
 .map-controls input,
-.route-form input {
+.place-input {
   flex: 1 1 220px;
+}
+
+.place-input {
+  position: relative;
+}
+
+.place-input input {
+  width: 100%;
+}
+
+.place-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1100; /* above the Leaflet map controls */
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #0d1829;
+  border: 1px solid #344762;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+}
+
+.place-suggestions li {
+  padding: 9px 10px;
+  border-radius: 6px;
+  color: #e5eefb;
+  font-size: 14px;
+}
+
+.place-suggestions [role="option"] {
+  cursor: pointer;
+}
+
+.place-suggestions [role="option"]:hover,
+.place-suggestions [aria-selected="true"] {
+  background: #1b2a40;
+}
+
+.place-suggestions .place-message {
+  color: #91a6c2;
 }
 
 .map-controls p {
@@ -584,6 +627,28 @@ footer {
   gap: 8px 16px;
   margin-top: 12px;
   font-size: 13px;
+}
+
+.map-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.map-legend .hollow {
+  border: 2px solid #94a3b8;
+}
+
+.city-popup p {
+  margin: 4px 0 8px;
+}
+
+.city-popup ul {
+  margin: 0;
+  padding-left: 16px;
 }
 
 .map-notice {

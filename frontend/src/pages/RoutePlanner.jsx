@@ -8,7 +8,9 @@ import {
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { API_URL } from '../api'
+import PlaceInput from '../components/PlaceInput'
 import { formatDate } from '../format'
+import { searchPlaces } from '../places'
 
 function haversine(a, b) {
   const R = 6371
@@ -27,6 +29,7 @@ function haversine(a, b) {
 }
 
 const NEARBY_KM = 5
+const EMPTY_PLACE = { label: '', position: null }
 
 function isNearRoute(routeCoordinates, station) {
   const position = [station.latitude, station.longitude]
@@ -61,8 +64,8 @@ function calculateExposure(routeCoordinates, stations) {
 }
 
 export default function RoutePlanner() {
-  const [origin, setOrigin] = useState('')
-  const [destination, setDestination] = useState('')
+  const [origin, setOrigin] = useState(EMPTY_PLACE)
+  const [destination, setDestination] = useState(EMPTY_PLACE)
   const [loading, setLoading] = useState(false)
   const [route, setRoute] = useState(null)
   const [error, setError] = useState('')
@@ -75,17 +78,13 @@ export default function RoutePlanner() {
     return route.isComparable ? 'Lowest estimated PM2.5' : 'Shortest route'
   }
 
-  const geocode = async place => {
-    const response = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place + ', India')}`
-    )
+  // Text typed without choosing a suggestion uses the best match
+  const findPosition = async ({ label, position }) => {
+    if (position) return position
 
-    if (!response.ok) throw new Error('Location search failed')
-
-    const data = await response.json()
-    if (!data.length) throw new Error(`Location not found: ${place}`)
-
-    return [Number(data[0].lat), Number(data[0].lon)]
+    const [best] = await searchPlaces(label)
+    if (!best) throw new Error(`Location not found: ${label}`)
+    return best.position
   }
 
   const findRoute = async e => {
@@ -96,8 +95,8 @@ export default function RoutePlanner() {
 
     try {
       const [start, end, stationResponse] = await Promise.all([
-        geocode(origin),
-        geocode(destination),
+        findPosition(origin),
+        findPosition(destination),
         fetch(`${API_URL}/station-locations`)
       ])
 
@@ -172,18 +171,15 @@ export default function RoutePlanner() {
       <p>Route selection based on available historical monitoring data.</p>
 
       <form onSubmit={findRoute} className="route-form">
-        <input
-          value={origin}
-          onChange={e => setOrigin(e.target.value)}
+        <PlaceInput
+          place={origin}
+          onChange={setOrigin}
           placeholder="Starting location"
-          required
         />
-
-        <input
-          value={destination}
-          onChange={e => setDestination(e.target.value)}
+        <PlaceInput
+          place={destination}
+          onChange={setDestination}
           placeholder="Destination"
-          required
         />
 
         <button type="submit" disabled={loading}>
