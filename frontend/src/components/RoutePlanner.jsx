@@ -208,8 +208,7 @@ setSelectedRouteIndex(
       <p>Distance: {Number(selectedRoute.distance).toFixed(2)} km</p>
 
       <p>
-        Estimated driving time: 
-        {(Number(selectedRoute.duration) / 60).toFixed(0)} minutes
+        Estimated driving time: {selectedRoute.duration} minutes
       </p>
 
       <p>Routes checked: {route.alternativesChecked}</p>
