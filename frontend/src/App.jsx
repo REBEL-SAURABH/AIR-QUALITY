@@ -148,9 +148,7 @@ export default function App() {
 
   const totalRecords = stations.reduce(
     (total, item) =>
-      total + Number(
-        item.recordCount || item.count || item.totalRecords || 0
-      ),
+      total + Number(item.totalRecords || 0),
     0
   )
 
@@ -691,7 +689,7 @@ function StationTable({ stations, selected, onSelect }) {
             return (
               <tr key={id}>
                 <td><b>{id}</b></td>
-                <td>{item.recordCount || item.count || '—'}</td>
+                <td>{item.totalRecords?.toLocaleString('en-IN') ?? '—'}</td>
                 <td>
                   {item.latestDate
                     ? new Date(item.latestDate).toLocaleDateString('en-IN')
