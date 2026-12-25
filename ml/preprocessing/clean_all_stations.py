@@ -9,7 +9,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 csv_files = [
     f for f in os.listdir(INPUT_DIR)
-    if f.lower().endswith(".csv")
+    if f.lower().endswith(".csv") and f != "stations_info.csv"  # the station list
 ]
 
 successful = 0

@@ -250,6 +250,11 @@ export default function App() {
 
           <footer>
             <span>AirGuard · AI Air Quality Forecasting</span>
+            <span>
+              Data: CPCB, via{' '}
+              <a href="https://www.kaggle.com/datasets/abhisheksjha/time-series-air-quality-data-of-india-2010-2023">Abhishek S Jha on Kaggle</a>{' '}
+              (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>)
+            </span>
             <span>Research prototype · Historical data, not live sensor data</span>
           </footer>
         </div>

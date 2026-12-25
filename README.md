@@ -105,7 +105,20 @@ Copy-Item backend/.env.example backend/.env
 
 **2. Add data**
 
-The dataset was downloaded from Kaggle: one CSV of hourly readings per station, plus `stations_info.csv`. The raw and processed files take about 10 GB, so they are not in this repository. Put the CSV files in `dataset/raw/`, install `ml/requirements.txt`, and run the scripts in `ml/preprocessing/` in this order: `clean_all_stations`, `combine_stations`, `prepare_model_data`, `feature_engineering`. Then, with MongoDB running, import the readings:
+Download the [Time Series Air Quality Data of India (2010-2023)](https://www.kaggle.com/datasets/abhisheksjha/time-series-air-quality-data-of-india-2010-2023) dataset from Kaggle: one CSV of hourly readings per station, plus `stations_info.csv`. The raw and processed files take about 10 GB, so they are not in this repository. Unzip the CSV files into `dataset/raw/`, then prepare them:
+
+```powershell
+venv\Scripts\python.exe -m pip install -r ml/requirements.txt
+venv\Scripts\python.exe ml/preprocessing/clean_all_stations.py
+venv\Scripts\python.exe ml/preprocessing/combine_stations.py
+venv\Scripts\python.exe ml/preprocessing/prepare_model_data.py
+venv\Scripts\python.exe ml/preprocessing/feature_engineering.py
+```
+
+> [!TIP]
+> To try the app quickly, put only a few station files in `dataset/raw/`. The trained models are included, so no training is needed.
+
+With MongoDB running, import the readings:
 
 ```powershell
 node backend/scripts/importAllIndia.js
@@ -155,3 +168,10 @@ venv\Scripts\python.exe ml/forecasting/plots.py
 - Sudden pollution spikes are still hard to predict.
 - 6 of the 447 stations are in small places with no reliable coordinates, so they are missing from the map. Some stations stopped reporting before March 2023; the map marks their readings as old.
 - Map locations are city-level, not exact station positions.
+
+## Data source and credit
+
+- **Dataset:** [Time Series Air Quality Data of India (2010-2023)](https://www.kaggle.com/datasets/abhisheksjha/time-series-air-quality-data-of-india-2010-2023) by Abhishek S Jha on Kaggle, licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). It was compiled from the website of the Central Pollution Control Board (CPCB), Government of India.
+- **Changes made:** cleaned, combined into one table, given time features and city coordinates, and used to train the models.
+- **License terms:** the data, and data made from it such as `stations_coordinates.csv`, can only be used non-commercially, with credit and under the same license.
+- **Maps and places:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Place search by [Photon](https://photon.komoot.io), routes by [OSRM](https://project-osrm.org).

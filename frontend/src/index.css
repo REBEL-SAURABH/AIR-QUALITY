@@ -525,8 +525,12 @@ footer {
   justify-content: space-between;
   gap: 10px;
   padding: 18px 0;
-  color: #627895;
-  font-size: 9px;
+  color: #8296b3;
+  font-size: 11px;
+}
+
+footer a {
+  color: inherit;
 }
 
 /* India map and route planner */
