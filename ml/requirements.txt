@@ -1,0 +1,11 @@
+# Needed for data preparation, training and tests
+-r ml_service/requirements.txt
+geopy==2.5.0
+httpx
+joblib==1.6.0
+matplotlib==3.11.2
+pandas==3.1.1
+pyarrow==26.0.1
+pytest
+scikit-learn==1.9.1
+scipy==1.18.1
