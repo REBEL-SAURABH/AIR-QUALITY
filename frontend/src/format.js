@@ -16,3 +16,19 @@ export const formatHour = value =>
 
 export const formatDateTime = value =>
   value ? new Date(value).toLocaleString('en-IN', { timeZone }) : '—'
+
+// "Delhi, ITO (DL001)", or just the ID when the place is not known
+export const stationName = station => {
+  const { stationId, city, location } = station
+  if (!city) return stationId
+
+  // Locations usually end with the city, which is already shown first
+  const suffix = `, ${city}`
+  const area = location?.endsWith(suffix)
+    ? location.slice(0, -suffix.length)
+    : location
+
+  return area && area !== city
+    ? `${city}, ${area} (${stationId})`
+    : `${city} (${stationId})`
+}

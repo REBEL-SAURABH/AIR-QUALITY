@@ -106,6 +106,21 @@ test("stations without coordinates are left out", async () => {
   assert.ok(body.stations.every((s) => s.latitude && s.longitude));
 });
 
+test("the station list includes city and state, also without coordinates", async () => {
+  latest = [
+    { stationId: "DL001", totalRecords: 2000 },
+    { stationId: "AS007", totalRecords: 300 },
+    { stationId: "XX999", totalRecords: 1 }
+  ];
+  const { body } = await get("/api/stations");
+  const [delhi, byrnihat, unknown] = body.stations;
+
+  assert.equal(delhi.city, "Delhi");
+  assert.equal(delhi.state, "Delhi");
+  assert.equal(byrnihat.state, "Assam");
+  assert.deepEqual(unknown, { stationId: "XX999", totalRecords: 1 });
+});
+
 test("readings over 30 days older than the newest are marked outdated", async () => {
   latest = [
     { _id: "BR001", pm25: 63, readingTime: new Date(NEWEST) },

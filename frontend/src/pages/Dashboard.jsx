@@ -3,7 +3,7 @@ import PollutionChart from '../components/PollutionChart'
 import Stat from '../components/Stat'
 import StationSelect from '../components/StationSelect'
 import StationTable from '../components/StationTable'
-import { formatHour, formatNumber } from '../format'
+import { formatHour, formatNumber, stationName } from '../format'
 
 function PredictionCard({ title, value, description, featured }) {
   return (
@@ -24,6 +24,9 @@ export default function Dashboard({
 }) {
   const totalRecords = stations.reduce((sum, item) => sum + item.totalRecords, 0)
   const latest = history.at(-1)
+  const name = stationName(
+    stations.find(item => item.stationId === station) || { stationId: station }
+  )
 
   return (
     <>
@@ -100,7 +103,7 @@ export default function Dashboard({
           <div className="panel-heading">
             <div>
               <h2><ChartLine /> Historical PM2.5 Trend</h2>
-              <p>Station: {station}</p>
+              <p>Station: {name}</p>
             </div>
             <span className="unit-badge">µg/m³</span>
           </div>
@@ -113,7 +116,7 @@ export default function Dashboard({
           <div className="air-value">{formatNumber(latest?.pm)}</div>
           <span>µg/m³</span>
           <div className="air-note">
-            Selected station: {station}
+            Selected station: {name}
             {latest && <><br />Observed: {formatHour(latest.time)}</>}
           </div>
           <small>

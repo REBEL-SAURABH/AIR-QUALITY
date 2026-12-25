@@ -45,44 +45,41 @@ app.get("/api/health", async (req, res) => {
 // Readings this much older than the newest one are not comparable with it
 const OUTDATED_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
+// Name and position of every station, from the station list CSV
+const readStationInfo = () => new Promise((resolve, reject) => {
+  const filePath = path.join(
+    __dirname,
+    '../dataset/processed/stations_coordinates.csv'
+  );
+  const results = [];
+
+  fs.createReadStream(filePath)
+    .on('error', reject)
+    .pipe(csv())
+    .on('data', (row) => {
+      results.push({
+        stationId: row.file_name,
+        state: row.state.trim(),
+        city: row.city.trim(),
+        location: row.station_location.trim(),
+        // Blank coordinates become NaN, not 0
+        latitude: parseFloat(row.latitude),
+        longitude: parseFloat(row.longitude)
+      });
+    })
+    .on('end', () => resolve(results))
+    .on('error', reject);
+});
+
 // GET station locations with latest historical PM2.5 readings
 app.get('/api/station-locations', async (req, res) => {
   try {
-    const filePath = path.join(
-      __dirname,
-      '../dataset/processed/stations_coordinates.csv'
-    );
-
-    // Read station coordinates
-    const stations = await new Promise((resolve, reject) => {
-      const results = [];
-
-      fs.createReadStream(filePath)
-        .pipe(csv())
-        .on('data', (row) => {
-          // Number('') is 0, so treat blank coordinates as missing
-          const latitude = parseFloat(row.latitude);
-          const longitude = parseFloat(row.longitude);
-
-          if (
-            Number.isFinite(latitude) &&
-            Number.isFinite(longitude)
-          ) {
-            results.push({
-              stationId: row.file_name,
-              state: row.state,
-              city: row.city,
-              location: row.station_location,
-              latitude,
-              longitude,
-              pm25: null,
-              readingTime: null
-            });
-          }
-        })
-        .on('end', () => resolve(results))
-        .on('error', reject);
-    });
+    // Stations without coordinates cannot be placed on the map
+    const stations = (await readStationInfo())
+      .filter(({ latitude, longitude }) =>
+        Number.isFinite(latitude) && Number.isFinite(longitude)
+      )
+      .map(station => ({ ...station, pm25: null, readingTime: null }));
 
     // Get latest PM2.5 reading for each station
     const collection = mongoose.connection.collection(
@@ -251,9 +248,19 @@ app.get("/api/stations", async (req, res) => {
       ])
       .toArray();
 
+    // The list still works without names if the CSV cannot be read
+    const info = await readStationInfo().catch((error) => {
+      console.error("Station names unavailable:", error.message);
+      return [];
+    });
+    const names = new Map(info.map((item) => [item.stationId, item]));
+
     res.json({
       totalStations: stations.length,
-      stations
+      stations: stations.map((station) => {
+        const { city, state, location } = names.get(station.stationId) || {};
+        return { ...station, city, state, location };
+      })
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

@@ -217,7 +217,11 @@ export default function App() {
           {page === 'Route Planner' && <RoutePlanner />}
 
           {page === 'Prediction History' && (
-            <PredictionHistory predictions={predictions} onRefresh={refresh} />
+            <PredictionHistory
+              predictions={predictions}
+              stations={stations}
+              onRefresh={refresh}
+            />
           )}
 
           <footer>

@@ -1,4 +1,4 @@
-import { formatDate } from '../format'
+import { formatDate, stationName } from '../format'
 
 export default function StationTable({ stations, selected, onSelect }) {
   if (!stations.length) {
@@ -10,7 +10,8 @@ export default function StationTable({ stations, selected, onSelect }) {
       <table>
         <thead>
           <tr>
-            <th>Station ID</th>
+            <th>Station</th>
+            <th>State</th>
             <th>Records</th>
             <th>Latest Date</th>
             <th>Status</th>
@@ -18,15 +19,16 @@ export default function StationTable({ stations, selected, onSelect }) {
           </tr>
         </thead>
         <tbody>
-          {stations.map(({ stationId, totalRecords, latestDate }) => (
-            <tr key={stationId}>
-              <td><b>{stationId}</b></td>
-              <td>{totalRecords.toLocaleString('en-IN')}</td>
-              <td>{formatDate(latestDate)}</td>
+          {stations.map(station => (
+            <tr key={station.stationId}>
+              <td><b>{stationName(station)}</b></td>
+              <td>{station.state || '—'}</td>
+              <td>{station.totalRecords.toLocaleString('en-IN')}</td>
+              <td>{formatDate(station.latestDate)}</td>
               <td><span className="available">● Available</span></td>
               <td>
-                <button className="small-btn" onClick={() => onSelect(stationId)}>
-                  {selected === stationId ? 'Selected' : 'View'}
+                <button className="small-btn" onClick={() => onSelect(station.stationId)}>
+                  {selected === station.stationId ? 'Selected' : 'View'}
                 </button>
               </td>
             </tr>
