@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import IndiaMap from './components/IndiaMap'
 import RoutePlanner from './components/RoutePlanner'
@@ -31,6 +31,30 @@ const api = axios.create({
 const format = value =>
   Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—'
 
+const fetchDashboard = async () => {
+  const [stations, predictions] = await Promise.all([
+    api.get('/stations'),
+    api.get('/predictions').catch(() => ({ data: [] }))
+  ])
+
+  return { stations: stations.data.stations, predictions: predictions.data }
+}
+
+const fetchHistory = async station => {
+  const { data } = await api.get(
+    `/stations/${encodeURIComponent(station)}/history`
+  )
+
+  return data.records
+    .map(item => ({
+      date: new Date(item.timestamp).toLocaleString('en-IN', {
+        day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric'
+      }),
+      pm: Number(item.pm25)
+    }))
+    .filter(item => Number.isFinite(item.pm))
+}
+
 const predictionErrorMessage = body => {
   if (!body?.error) return 'Prediction failed. Check that the backend is running.'
 
@@ -50,78 +74,37 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [predictions, setPredictions] = useState([])
   const [prediction, setPrediction] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(
+    () => fetchDashboard()
+      .then(({ stations: stationData, predictions: predictionData }) => {
+        setStations(stationData)
+        setPredictions(predictionData)
+
+        // Keep the selected station unless it is not in the database
+        setStation(current =>
+          !stationData.length ||
+          stationData.some(item => item.stationId === current)
+            ? current
+            : stationData[0].stationId
+        )
+      })
+      .catch(() => {
+        setError('Backend connection failed. Check Node.js server.')
+      })
+      .finally(() => setLoading(false)),
+    []
+  )
+
+  const refresh = () => {
     setLoading(true)
     setError('')
-
-    try {
-      const [s, p] = await Promise.all([
-        api.get('/stations'),
-        api.get('/predictions').catch(() => ({ data: [] }))
-      ])
-
-      const stationData = Array.isArray(s.data)
-        ? s.data
-        : s.data.stations || []
-
-      setStations(stationData)
-
-      const predictionData = Array.isArray(p.data)
-        ? p.data
-        : p.data.predictions || []
-
-      setPredictions(predictionData)
-
-      if (stationData.length) {
-        const exists = stationData.some(
-          item => (item.stationId || item._id) === station
-        )
-
-        if (!exists) {
-          setStation(stationData[0].stationId || stationData[0]._id)
-        }
-      }
-    } catch {
-      setError('Backend connection failed. Check Node.js server.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadHistory = async (id = station) => {
-    if (!id) return
-
-    try {
-      const { data } = await api.get(
-        `/stations/${encodeURIComponent(id)}/history`
-      )
-
-      const rows = Array.isArray(data)
-        ? data
-        : data.records || data.history || []
-
-      setHistory(
-        rows.map(item => ({
-          date: new Date(
-            item.timestamp || item['From Date']
-          ).toLocaleString('en-IN', {
-            day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric'
-          }),
-          pm: Number(
-            item.pm25 ?? item['PM2.5 (ug/m3)']
-          )
-        }))
-        .filter(item => Number.isFinite(item.pm))
-      )
-    } catch {
-      setHistory([])
-    }
+    return loadDashboard()
   }
 
   const generatePrediction = async () => {
@@ -141,7 +124,7 @@ export default function App() {
         data
       )
 
-      await loadDashboard()
+      await refresh()
     } catch (err) {
       setError(predictionErrorMessage(err.response?.data))
     } finally {
@@ -151,10 +134,21 @@ export default function App() {
 
   useEffect(() => {
     loadDashboard()
-  }, [])
+  }, [loadDashboard])
 
   useEffect(() => {
-    loadHistory(station)
+    // Ignore a slow response if another station was selected meanwhile
+    let isCurrent = true
+
+    fetchHistory(station)
+      .catch(() => [])
+      .then(rows => {
+        if (isCurrent) setHistory(rows)
+      })
+
+    return () => {
+      isCurrent = false
+    }
   }, [station])
 
   const totalRecords = stations.reduce(
@@ -236,7 +230,7 @@ export default function App() {
             AirGuard <span>/</span> {page}
           </div>
 
-          <button className="refresh-btn" onClick={loadDashboard}>
+          <button className="refresh-btn" onClick={refresh}>
             <RefreshCw size={16} /> Refresh
           </button>
 
@@ -516,7 +510,7 @@ export default function App() {
                   <h2><History /> Prediction History</h2>
                   <p>Previously generated forecasts</p>
                 </div>
-                <button className="refresh-btn" onClick={loadDashboard}>
+                <button className="refresh-btn" onClick={refresh}>
                   <RefreshCw size={15} />
                 </button>
               </div>
