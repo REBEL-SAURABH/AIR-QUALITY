@@ -62,10 +62,14 @@ export default function RoutePlanner() {
   const [route, setRoute] = useState(null)
   const [error, setError] = useState('')
   const [selectedRouteIndex, setSelectedRouteIndex] = useState(null)
-  const selectedRoute =
-  route?.routes?.[selectedRouteIndex ?? route.bestRouteIndex] ?? null
+  const selectedRoute = route?.routes[selectedRouteIndex] ?? null
 
-  
+  const routeLabel = index => {
+    if (route.routes.length === 1) return 'Only route found'
+    if (index !== route.recommendedIndex) return 'Alternative route'
+    return route.isComparable ? 'Lowest estimated PM2.5' : 'Shortest route'
+  }
+
   const geocode = async place => {
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place + ', India')}`
@@ -122,44 +126,34 @@ export default function RoutePlanner() {
 
         return {
           coordinates,
-          distance: (candidate.distance / 1000).toFixed(2),
+          distance: candidate.distance / 1000,
           duration: Math.round(candidate.duration / 60),
           ...exposure
         }
       })
 
-      // Prefer the route with the lowest estimated PM2.5.
-      // If no route has nearby readings, use the shortest route.
-      const routesWithData = candidates.filter(r => r.average != null)
+      const indexOfLowest = (list, key) =>
+        candidates.indexOf(
+          list.reduce((best, item) => (item[key] < best[key] ? item : best))
+        )
 
-const bestRoute = routesWithData.length
-  ? routesWithData.reduce((best, current) =>
-      current.average < best.average ? current : best
-    )
-  : null
+      // Routes can only be ranked by pollution if their estimates differ.
+      const withData = candidates.filter(r => r.average != null)
+      const isComparable = new Set(withData.map(r => r.average)).size > 1
 
-const shortestRoute = candidates.length
-  ? candidates.reduce((best, current) =>
-      Number(current.distance) < Number(best.distance) ? current : best
-    )
-  : null
+      const recommendedIndex = isComparable
+        ? indexOfLowest(withData, 'average')
+        : indexOfLowest(candidates, 'distance')
 
-setRoute({
-  start,
-  end,
-  routes: candidates,
-  bestRouteIndex: bestRoute ? candidates.indexOf(bestRoute) : -1,
-  fallbackRouteIndex: shortestRoute ? candidates.indexOf(shortestRoute) : -1,
-  alternativesChecked: candidates.length
-})
-
-setSelectedRouteIndex(
-  bestRoute
-    ? candidates.indexOf(bestRoute)
-    : shortestRoute
-      ? candidates.indexOf(shortestRoute)
-      : null
-)
+      setRoute({
+        start,
+        end,
+        routes: candidates,
+        isComparable,
+        recommendedIndex,
+        latestReadingTime: stationData.latestReadingTime
+      })
+      setSelectedRouteIndex(recommendedIndex)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -199,19 +193,22 @@ setSelectedRouteIndex(
           <div className="route-summary">
   {selectedRoute && (
     <>
-      <h3>
-        {selectedRouteIndex === route.bestRouteIndex
-          ? 'Lowest Pollution Route'
-          : 'Selected Alternative Route'}
-      </h3>
+      <h3>{routeLabel(selectedRouteIndex)}</h3>
 
-      <p>Distance: {Number(selectedRoute.distance).toFixed(2)} km</p>
+      {route.routes.length > 1 && !route.isComparable && (
+        <p>
+          The available data cannot tell these routes apart on pollution,
+          so the shortest one is suggested.
+        </p>
+      )}
+
+      <p>Distance: {selectedRoute.distance.toFixed(2)} km</p>
 
       <p>
         Estimated driving time: {selectedRoute.duration} minutes
       </p>
 
-      <p>Routes checked: {route.alternativesChecked}</p>
+      <p>Routes checked: {route.routes.length}</p>
 
       {selectedRoute.average != null ? (
         <>
@@ -219,8 +216,10 @@ setSelectedRouteIndex(
             Estimated nearby PM2.5: {selectedRoute.average} µg/m³
           </h3>
           <p>
-            Based on {selectedRoute.count} monitoring stations within
-            approximately 5 km of the route.
+            Based on {selectedRoute.count} monitoring
+            {selectedRoute.count === 1 ? ' station' : ' stations'} in places
+            within about 5 km of the route. Readings are historical, up to{' '}
+            {new Date(route.latestReadingTime).toLocaleDateString('en-IN')}.
           </p>
         </>
       ) : (
@@ -231,8 +230,7 @@ setSelectedRouteIndex(
 </div>
 
           <MapContainer
-            center={route.start}
-            zoom={7}
+            bounds={route.routes.flatMap(item => item.coordinates)}
             scrollWheelZoom
             style={{ height: '500px', width: '100%', borderRadius: '12px' }}
           >
@@ -250,7 +248,7 @@ setSelectedRouteIndex(
             </Marker>
 
            {route.routes.map((item, index) => {
-  const isBest = index === route.bestRouteIndex
+  const isRecommended = index === route.recommendedIndex
   const isSelected = index === selectedRouteIndex
 
   return (
@@ -261,8 +259,8 @@ setSelectedRouteIndex(
         click: () => setSelectedRouteIndex(index)
       }}
       pathOptions={{
-        color: isBest ? '#22c55e' : '#ef4444',
-        weight: isSelected ? 9 : isBest ? 7 : 5,
+        color: isRecommended ? '#22c55e' : '#f97316',
+        weight: isSelected ? 9 : isRecommended ? 7 : 5,
         opacity: isSelected ? 1 : 0.75
       }}
     />
@@ -270,55 +268,34 @@ setSelectedRouteIndex(
 })}
           </MapContainer>
 
-
-           {route.routes && (
-  <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-    {route.routes.map((item, index) => {
-      const isBest = index === route.bestRouteIndex;
-
-      return (
-        <div
-          key={index}
-          onClick={() => setSelectedRouteIndex(index)}
-          className={`rounded-xl border-2 p-4 ${
-            isBest
-              ? 'border-green-500 bg-green-50'
-              : 'border-red-400 bg-red-50'
-          }`}
-        >
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="font-bold text-lg">
-              Route {index + 1}
-            </h3>
-
-            <span className={`text-sm font-semibold ${
-              isBest ? 'text-green-700' : 'text-red-600'
-            }`}>
-              {isBest ? 'Lowest Estimated Pollution' : 'Alternative Route'}
-            </span>
+          <div className="route-cards">
+            {route.routes.map((item, index) => (
+              <button
+                type="button"
+                key={index}
+                onClick={() => setSelectedRouteIndex(index)}
+                className={`route-card ${
+                  index === route.recommendedIndex ? 'recommended' : ''
+                } ${index === selectedRouteIndex ? 'selected' : ''}`}
+              >
+                <strong>Route {index + 1}</strong>
+                <span className="route-label">{routeLabel(index)}</span>
+                <span>Distance: {item.distance.toFixed(2)} km</span>
+                <span>Travel time: {item.duration} min</span>
+                <span>
+                  Estimated PM2.5: {item.average != null
+                    ? `${item.average} µg/m³`
+                    : 'Data unavailable'}
+                </span>
+                <span>Nearby stations: {item.count}</span>
+              </button>
+            ))}
           </div>
 
-          <p>Distance: {Number(item.distance).toFixed(2)} km</p>
-          <p>Travel Time: {item.duration} min</p>
-
-          <p>
-            Estimated PM2.5: {
-              item.average != null
-                ? `${item.average} µg/m³`
-                : 'Data unavailable'
-            }
-          </p>
-
-          <p>Nearby Stations: {item.count ?? 0}</p>
-        </div>
-      );
-    })}
-  </div>
-)}
-
           <p className="map-notice">
-            This is an approximate historical pollution-exposure estimate,
-            not a live or street-level pollution measurement. Alternative
+            This is an approximate historical estimate, not a live or
+            street-level measurement. Station positions are city-level, so
+            routes within the same city usually cannot be compared. Alternative
             route availability depends on the routing service.
           </p>
         </>
