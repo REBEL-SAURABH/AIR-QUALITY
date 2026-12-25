@@ -192,7 +192,7 @@ app.post("/api/predict", async (req, res) => {
 
     const prediction = await Prediction.create({
       stationId: req.body.stationId || "unknown",
-      predictedPM25: response.data.prediction
+      predictedPM25: response.data.prediction.hybrid_prediction
     });
 
     res.json({
@@ -206,6 +206,18 @@ app.post("/api/predict", async (req, res) => {
       details: error.response?.data || error.message
     });
   }
+});
+
+// Test results of the current models, written by ml/forecasting/evaluate.py
+app.get("/api/model-metrics", (req, res) => {
+  res.sendFile(
+    path.join(__dirname, "../ml/evaluation/forecast_metrics.json"),
+    (error) => {
+      if (error && !res.headersSent) {
+        res.status(500).json({ error: "Model metrics are not available" });
+      }
+    }
+  );
 });
 
 // Prediction history
@@ -286,35 +298,6 @@ app.get("/api/stations/:stationId/history", async (req, res) => {
 });
 
 
-
-const FEATURES = [
-  "PM10 (ug/m3)",
-  "NO (ug/m3)",
-  "NO2 (ug/m3)",
-  "NOx (ppb)",
-  "NH3 (ug/m3)",
-  "SO2 (ug/m3)",
-  "CO (mg/m3)",
-  "Ozone (ug/m3)",
-  "Temp (degree C)",
-  "RH (%)",
-  "WS (m/s)",
-  "WD (deg)",
-  "SR (W/mt2)",
-  "VWS (m/s)",
-  "RF (mm)",
-  "AT (degree C)",
-  "Hour",
-  "Day",
-  "Month",
-  "DayOfWeek",
-  "PM2.5_Lag1",
-  "PM2.5_Lag2",
-  "PM2.5_Lag3",
-  "PM2.5_Lag24",
-  "PM2.5_Rolling24"
-];
-
 // Predict using latest 24 station records
 app.get("/api/predict/station/:stationId", async (req, res) => {
   try {
@@ -338,39 +321,20 @@ app.get("/api/predict/station/:stationId", async (req, res) => {
     // Convert to chronological order
     records.reverse();
 
-    const sequence = records.map(record =>
-      FEATURES.map(feature => {
-        const value = record.features[feature];
-        return value === null || value === undefined
-          ? null
-          : Number(value);
-      })
-    );
-
-    // Send sequence to Python ML service
-    const mlResponse = await axios.post(
-      `${ML_URL}/predict`,
-      { sequence }
-    );
+    // The ML service picks the inputs it needs by name
+    const mlResponse = await axios.post(`${ML_URL}/predict`, {
+      records: records.map(({ timestamp, pm25, features }) => ({
+        timestamp,
+        pm25,
+        features
+      }))
+    });
 
     const predictionData = mlResponse.data;
 
-    const predictedPM25 =
-  predictionData.prediction?.hybrid_prediction ??
-  predictionData.hybrid_prediction ??
-  predictionData.prediction?.predictedPM25 ??
-  predictionData.prediction;
-
-    if (predictedPM25 === undefined) {
-      return res.status(502).json({
-        error: "ML response does not contain a recognized prediction field",
-        mlResponse: predictionData
-      });
-    }
-
     const savedPrediction = await Prediction.create({
       stationId,
-      predictedPM25
+      predictedPM25: predictionData.prediction.hybrid_prediction
     });
 
     res.json({

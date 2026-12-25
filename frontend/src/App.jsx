@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import IndiaMap from './components/IndiaMap'
 import RoutePlanner from './components/RoutePlanner'
+import ModelPerformance from './components/ModelPerformance'
+import Stat from './components/Stat'
 import {
   Activity, Wind, MapPin, BrainCircuit, Database,
   History, RefreshCw, LayoutDashboard, ChartLine,
@@ -17,10 +19,7 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  CartesianGrid,
-  BarChart,
-  Bar,
-  Legend
+  CartesianGrid
 } from 'recharts'
 
 
@@ -347,7 +346,9 @@ export default function App() {
 
                 {prediction && (
                   <div className="success-message">
-                    Prediction generated successfully.
+                    Forecast for {new Date(prediction.forecast_for).toLocaleString('en-IN', {
+                      day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric'
+                    })}, one hour after the latest reading.
                   </div>
                 )}
 
@@ -521,87 +522,7 @@ export default function App() {
           )}
 
 
-{page === 'Model Performance' && (
-  <div className="performance-page">
-
-    <div className="stats-grid">
-      <Stat title="Best RMSE" value="20.5996" subtitle="Hybrid Model" icon={<BrainCircuit />} />
-      <Stat title="Best MAE" value="9.2097" subtitle="Hybrid Model" icon={<Activity />} />
-      <Stat title="R² Score" value="0.7903" subtitle="Hybrid Model" icon={<ChartLine />} />
-    </div>
-
-    <div className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Model Error Comparison</h2>
-          <p>Lower RMSE, MAE and MSE indicate better performance</p>
-        </div>
-      </div>
-
-      <ResponsiveContainer width="100%" height={330}>
-        <BarChart data={[
-          { metric: 'RMSE', GA_KELM: 23.0534, BI_LSTM: 20.9230, Hybrid: 20.5996 },
-          { metric: 'MAE', GA_KELM: 10.3592, BI_LSTM: 9.5827, Hybrid: 9.2097 },
-          { metric: 'MSE', GA_KELM: 531.4584, BI_LSTM: 437.7735, Hybrid: 424.3443 }
-        ]}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#263650" />
-          <XAxis dataKey="metric" stroke="#91a6c2" />
-          <YAxis stroke="#91a6c2" />
-          <Tooltip />
-          <Legend />
-          <Bar dataKey="GA_KELM" fill="#e8a34b" />
-          <Bar dataKey="BI_LSTM" fill="#8b78ed" />
-          <Bar dataKey="Hybrid" fill="#08c8e8" />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-
-    <div className="panel">
-      <h2>Detailed Model Evaluation</h2>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Model</th>
-              <th>MSE</th>
-              <th>RMSE</th>
-              <th>MAE</th>
-              <th>R² Score</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>GA-KELM</td>
-              <td>531.4584</td>
-              <td>23.0534</td>
-              <td>10.3592</td>
-              <td>0.7374</td>
-            </tr>
-            <tr>
-              <td>BI-LSTM</td>
-              <td>437.7735</td>
-              <td>20.9230</td>
-              <td>9.5827</td>
-              <td>0.7837</td>
-            </tr>
-            <tr className="cyan">
-              <td><b>Hybrid</b></td>
-              <td>424.3443</td>
-              <td>20.5996</td>
-              <td>9.2097</td>
-              <td>0.7903</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="performance-note">
-        Evaluation performed on 39,056 test records from 20 selected stations.
-      </p>
-    </div>
-
-  </div>
-)}
-
+          {page === 'Model Performance' && <ModelPerformance />}
 
           <footer>
             <span>AirGuard · AI Air Quality Forecasting</span>
@@ -610,19 +531,6 @@ export default function App() {
 
         </div>
       </main>
-    </div>
-  )
-}
-
-function Stat({ icon, title, value, subtitle }) {
-  return (
-    <div className="stat-card">
-      <div className="stat-top">
-        <span>{title}</span>
-        <div className="stat-icon">{icon}</div>
-      </div>
-      <strong>{value}</strong>
-      <small>{subtitle}</small>
     </div>
   )
 }
