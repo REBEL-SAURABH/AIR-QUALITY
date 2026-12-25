@@ -27,3 +27,7 @@ dist/
 # Local settings
 .claude/settings.local.json
 .DS_Store
+
+# Private working notes
+/CLAUDE.md
+/TASKS.md
