@@ -1,0 +1,6 @@
+{
+    "ga_kelm_weight": 0.262,
+    "bilstm_weight": 0.738,
+    "validation_rmse": 17.591801415571222,
+    "validation_records": 36246
+}

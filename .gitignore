@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+venv/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dataset (about 10 GB); keep only the station list the app reads
+/dataset/*
+!/dataset/processed/
+/dataset/processed/*
+!/dataset/processed/stations_coordinates.csv
+
+# Large generated outputs
+/ml/evaluation/common_validation_predictions.csv
+/ml/evaluation/hybrid_predictions.csv
+
+# Build and cache
+__pycache__/
+*.pyc
+dist/
+*.log
+
+# Local settings
+.claude/settings.local.json
+.DS_Store
