@@ -26,19 +26,25 @@ function haversine(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x))
 }
 
-function calculateExposure(routeCoordinates, stations) {
-  const nearby = stations
-    .filter(s => Number.isFinite(s.pm25) && !s.isOutdated)
-    .map(station => {
-      const distance = Math.min(
-        ...routeCoordinates.map(point =>
-          haversine(point, [station.latitude, station.longitude])
-        )
-      )
+const NEARBY_KM = 5
 
-      return { ...station, distance }
-    })
-    .filter(s => s.distance <= 5)
+function isNearRoute(routeCoordinates, station) {
+  const position = [station.latitude, station.longitude]
+
+  // Cheap check first: 0.06 degrees is always more than 5 km within India
+  return routeCoordinates.some(point =>
+    Math.abs(point[0] - position[0]) < 0.06 &&
+    Math.abs(point[1] - position[1]) < 0.06 &&
+    haversine(point, position) <= NEARBY_KM
+  )
+}
+
+function calculateExposure(routeCoordinates, stations) {
+  const nearby = stations.filter(station =>
+    Number.isFinite(station.pm25) &&
+    !station.isOutdated &&
+    isNearRoute(routeCoordinates, station)
+  )
 
   if (!nearby.length) {
     return { average: null, count: 0 }

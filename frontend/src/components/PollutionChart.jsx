@@ -3,9 +3,9 @@ import {
 } from 'recharts'
 import { formatHour } from '../format'
 
-export default function PollutionChart({ data, tall }) {
+export default function PollutionChart({ data, emptyNote, tall }) {
   if (!data.length) {
-    return <div className="empty-chart">No historical data available.</div>
+    return <div className="empty-chart">{emptyNote}</div>
   }
 
   return (

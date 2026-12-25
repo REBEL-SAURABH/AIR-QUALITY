@@ -4,7 +4,8 @@ import {
   Menu, RefreshCw, Route, Wind, X
 } from 'lucide-react'
 import {
-  fetchDashboard, fetchHistory, fetchPrediction, predictionErrorMessage
+  fetchDashboard, fetchHistory, fetchPrediction, fetchPredictions,
+  predictionErrorMessage
 } from './api'
 import Analytics from './pages/Analytics'
 import Dashboard from './pages/Dashboard'
@@ -29,7 +30,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [stations, setStations] = useState([])
   const [station, setStation] = useState('AP007')
-  const [history, setHistory] = useState([])
+  const [history, setHistory] = useState({ station: null, rows: [] })
+  const [reloads, setReloads] = useState(0)
   const [predictions, setPredictions] = useState([])
   const [prediction, setPrediction] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -64,20 +66,22 @@ export default function App() {
     let isCurrent = true
 
     fetchHistory(station)
-      .catch(() => [])
-      .then(rows => {
-        if (isCurrent) setHistory(rows)
+      .then(rows => ({ station, rows }))
+      .catch(() => ({ station, rows: [], failed: true }))
+      .then(result => {
+        if (isCurrent) setHistory(result)
       })
 
     return () => {
       isCurrent = false
     }
-  }, [station])
+  }, [station, reloads])
 
   const refresh = () => {
     setLoading(true)
     setError('')
-    return loadDashboard()
+    setReloads(count => count + 1)
+    loadDashboard()
   }
 
   const changeStation = id => {
@@ -90,14 +94,26 @@ export default function App() {
     setError('')
 
     try {
-      setPrediction(await fetchPrediction(station))
-      await refresh()
+      const result = await fetchPrediction(station)
+      setPrediction({ station, result })
+      // The forecast is already shown, so a failed list update is not an error
+      fetchPredictions().then(setPredictions).catch(() => {})
     } catch (err) {
-      setError(predictionErrorMessage(err))
+      setError(`${station}: ${predictionErrorMessage(err)}`)
     } finally {
       setPredicting(false)
     }
   }
+
+  // Only show results that belong to the selected station
+  const isLoaded = history.station === station
+  const readings = isLoaded ? history.rows : []
+  const historyNote = !isLoaded
+    ? 'Loading readings...'
+    : history.failed
+      ? 'Could not load the readings. Press Refresh to try again.'
+      : 'No historical data available.'
+  const forecast = prediction?.station === station ? prediction.result : null
 
   const openPage = name => {
     setPage(name)
@@ -182,9 +198,10 @@ export default function App() {
               stations={stations}
               station={station}
               onStationChange={changeStation}
-              history={history}
+              history={readings}
+              historyNote={historyNote}
               loading={loading}
-              prediction={prediction}
+              prediction={forecast}
               predicting={predicting}
               onPredict={generatePrediction}
               onViewStations={() => openPage('Stations')}
@@ -209,7 +226,8 @@ export default function App() {
               stations={stations}
               station={station}
               onStationChange={changeStation}
-              history={history}
+              history={readings}
+              historyNote={historyNote}
             />
           )}
 

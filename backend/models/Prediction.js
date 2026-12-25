@@ -10,6 +10,10 @@ const predictionSchema = new mongoose.Schema({
     type: Number,
     required: true
   },
+  // The hour the forecast is about; missing on predictions saved before this field
+  forecastFor: {
+    type: Date
+  },
   model: {
     type: String,
     default: "GA-KELM + BI-LSTM Hybrid"

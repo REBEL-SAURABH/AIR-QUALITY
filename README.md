@@ -12,7 +12,7 @@
 
 ![AirGuard dashboard with a forecast for a station in Patna](docs/screenshots/dashboard.png)
 
-PM2.5 is fine dust that can reach deep into the lungs. AirGuard takes the last 24 readings of a monitoring station and forecasts its PM2.5 level for the next hour. The models were trained and tested on about 1 crore (10 million) past readings from 447 stations in 31 states and union territories.
+PM2.5 is fine dust that can reach deep into the lungs. AirGuard takes the last 24 readings of a monitoring station and forecasts its PM2.5 level for the next hour. The models were trained and tested on samples from a dataset of about 1 crore (10 million) past readings, covering 447 stations in 31 states and union territories.
 
 > [!NOTE]
 > AirGuard uses historical data that ends in March 2023. It does not show live air quality or the official AQI.
@@ -54,6 +54,8 @@ Errors are in µg/m³; lower is better. The hybrid's R² is 0.876 on the first s
 - Across India, the hybrid's error is 13% (RMSE) and 15% (MAE) lower than the baseline.
 - It beats the baseline on MAE in all 31 states and union territories, and on RMSE in 30. The exception is Telangana.
 - Most of the hybrid's strength comes from the BI-LSTM. Adding GA-KELM lowers RMSE slightly and leaves MAE about the same.
+- Gradient boosting was trained on fewer readings than the BI-LSTM, so its row is a reference, not a strict contest.
+- About 2% of the all-India test readings come more than one hour after the previous one, because hours are missing in the data.
 
 ![Actual and forecast PM2.5 over the last 168 test readings in Patna](ml/evaluation/plots/one_week.png)
 

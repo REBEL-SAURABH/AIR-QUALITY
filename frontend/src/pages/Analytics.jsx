@@ -4,7 +4,9 @@ import Stat from '../components/Stat'
 import StationSelect from '../components/StationSelect'
 import { formatNumber } from '../format'
 
-export default function Analytics({ stations, station, onStationChange, history }) {
+export default function Analytics({
+  stations, station, onStationChange, history, historyNote
+}) {
   return (
     <div className="panel">
       <div className="panel-heading">
@@ -15,7 +17,7 @@ export default function Analytics({ stations, station, onStationChange, history 
         <StationSelect stations={stations} value={station} onChange={onStationChange} />
       </div>
 
-      <PollutionChart data={history} tall />
+      <PollutionChart data={history} emptyNote={historyNote} tall />
 
       <div className="analytics-stats">
         <Stat icon={<Database />} title="Records Plotted" value={history.length} />

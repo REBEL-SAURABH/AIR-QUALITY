@@ -19,7 +19,7 @@ function PredictionCard({ title, value, description, featured }) {
 }
 
 export default function Dashboard({
-  stations, station, onStationChange, history, loading,
+  stations, station, onStationChange, history, historyNote, loading,
   prediction, predicting, onPredict, onViewStations
 }) {
   const totalRecords = stations.reduce((sum, item) => sum + item.totalRecords, 0)
@@ -107,7 +107,7 @@ export default function Dashboard({
             </div>
             <span className="unit-badge">µg/m³</span>
           </div>
-          <PollutionChart data={history} />
+          <PollutionChart data={history} emptyNote={historyNote} />
         </div>
 
         <div className="panel air-card">

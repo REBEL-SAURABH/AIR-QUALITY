@@ -4,13 +4,15 @@ export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/ap
 
 const api = axios.create({ baseURL: API_URL })
 
+export const fetchPredictions = async () => (await api.get('/predictions')).data
+
 export const fetchDashboard = async () => {
   const [stations, predictions] = await Promise.all([
     api.get('/stations'),
-    api.get('/predictions').catch(() => ({ data: [] }))
+    fetchPredictions().catch(() => [])
   ])
 
-  return { stations: stations.data.stations, predictions: predictions.data }
+  return { stations: stations.data.stations, predictions }
 }
 
 export const fetchHistory = async station => {

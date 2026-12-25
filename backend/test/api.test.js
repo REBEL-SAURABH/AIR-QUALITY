@@ -84,7 +84,7 @@ beforeEach(() => {
   mlRequest = null;
   mlReply = {
     status: 200,
-    body: { success: true, prediction: { hybrid_prediction: 62.99 } }
+    body: { success: true, prediction: { hybrid_prediction: 62.99, forecast_for: "2023-03-31T18:30:00Z" } }
   };
 });
 
@@ -142,7 +142,9 @@ test("a prediction sends the last 24 records in order and saves the result", asy
   assert.equal(mlRequest.records.length, 24);
   assert.equal(Date.parse(mlRequest.records.at(-1).timestamp), NEWEST);
   assert.equal(mlRequest.records.at(-1).pm25, 100);
-  assert.deepEqual(saved, [{ stationId: "BR001", predictedPM25: 62.99 }]);
+  assert.deepEqual(saved, [{
+    stationId: "BR001", predictedPM25: 62.99, forecastFor: "2023-03-31T18:30:00Z"
+  }]);
 });
 
 test("too few records gives a clear error", async () => {

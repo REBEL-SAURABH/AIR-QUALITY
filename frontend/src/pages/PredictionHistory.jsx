@@ -1,5 +1,5 @@
 import { History, RefreshCw } from 'lucide-react'
-import { formatDateTime, formatNumber, stationName } from '../format'
+import { formatDateTime, formatHour, formatNumber, stationName } from '../format'
 
 export default function PredictionHistory({ predictions, stations, onRefresh }) {
   const byId = new Map(stations.map(item => [item.stationId, item]))
@@ -26,7 +26,8 @@ export default function PredictionHistory({ predictions, stations, onRefresh }) 
                 <th>Station</th>
                 <th>Model</th>
                 <th>Predicted PM2.5</th>
-                <th>Prediction Date</th>
+                <th>Forecast For</th>
+                <th>Created</th>
               </tr>
             </thead>
             <tbody>
@@ -35,6 +36,7 @@ export default function PredictionHistory({ predictions, stations, onRefresh }) 
                   <td><b>{stationName(byId.get(item.stationId) || item)}</b></td>
                   <td>{item.model}</td>
                   <td className="cyan">{formatNumber(item.predictedPM25)} µg/m³</td>
+                  <td>{formatHour(item.forecastFor)}</td>
                   <td>{formatDateTime(item.predictionTime)}</td>
                 </tr>
               ))}

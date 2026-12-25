@@ -326,7 +326,8 @@ app.get("/api/predict/station/:stationId", async (req, res) => {
 
     const savedPrediction = await Prediction.create({
       stationId,
-      predictedPM25: predictionData.prediction.hybrid_prediction
+      predictedPM25: predictionData.prediction.hybrid_prediction,
+      forecastFor: predictionData.prediction.forecast_for
     });
 
     res.json({
