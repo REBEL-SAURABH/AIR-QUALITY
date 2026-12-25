@@ -31,3 +31,5 @@ dist/
 # Private working notes
 /CLAUDE.md
 /TASKS.md
+/.claude/skills/
+/skills-lock.json
