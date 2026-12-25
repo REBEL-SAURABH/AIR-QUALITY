@@ -105,7 +105,7 @@ Copy-Item backend/.env.example backend/.env
 
 **2. Add data**
 
-The dataset is about 10 GB, so it is not in this repository. Put the station CSV files in `dataset/raw/`, install `ml/requirements.txt`, and run the scripts in `ml/preprocessing/` in this order: `clean_all_stations`, `combine_stations`, `prepare_model_data`, `feature_engineering`. Then, with MongoDB running, import the readings:
+The dataset was downloaded from Kaggle: one CSV of hourly readings per station, plus `stations_info.csv`. The raw and processed files take about 10 GB, so they are not in this repository. Put the CSV files in `dataset/raw/`, install `ml/requirements.txt`, and run the scripts in `ml/preprocessing/` in this order: `clean_all_stations`, `combine_stations`, `prepare_model_data`, `feature_engineering`. Then, with MongoDB running, import the readings:
 
 ```powershell
 node backend/scripts/importAllIndia.js
