@@ -67,8 +67,9 @@ app.get('/api/station-locations', async (req, res) => {
       fs.createReadStream(filePath)
         .pipe(csv())
         .on('data', (row) => {
-          const latitude = Number(row.latitude);
-          const longitude = Number(row.longitude);
+          // Number('') is 0, so treat blank coordinates as missing
+          const latitude = parseFloat(row.latitude);
+          const longitude = parseFloat(row.longitude);
 
           if (
             Number.isFinite(latitude) &&
