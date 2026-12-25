@@ -68,6 +68,27 @@ const filteredStations = stations.filter(station => {
         <p>{stations.length} station locations available</p>
       </div>
 
+      <div className="map-controls">
+  <input
+    type="text"
+    placeholder="Search city or station ID..."
+    value={search}
+    onChange={e => setSearch(e.target.value)}
+  />
+
+  <select
+    value={selectedState}
+    onChange={e => setSelectedState(e.target.value)}
+  >
+    <option value="All">All States</option>
+    {states.map(state => (
+      <option key={state} value={state}>{state}</option>
+    ))}
+  </select>
+
+  <p>Showing {filteredStations.length} of {stations.length} locations</p>
+</div>
+
       <MapContainer
         center={[22.5, 82]}
         zoom={4}
@@ -114,27 +135,6 @@ const filteredStations = stations.filter(station => {
   </Popup>
 </CircleMarker>
         ))}
-
-        <div className="map-controls">
-  <input
-    type="text"
-    placeholder="Search city or station ID..."
-    value={search}
-    onChange={e => setSearch(e.target.value)}
-  />
-
-  <select
-    value={selectedState}
-    onChange={e => setSelectedState(e.target.value)}
-  >
-    <option value="All">All States</option>
-    {states.map(state => (
-      <option key={state} value={state}>{state}</option>
-    ))}
-  </select>
-
-  <p>Showing {filteredStations.length} of {stations.length} locations</p>
-</div>
       </MapContainer>
 
       <div className="map-legend">

@@ -528,6 +528,105 @@ footer {
   font-size: 9px;
 }
 
+/* India map and route planner */
+
+.map-controls,
+.route-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.map-controls input,
+.map-controls select,
+.route-form input {
+  background: #0d1829;
+  border: 1px solid #263650;
+  border-radius: 8px;
+  color: #e5eefb;
+  padding: 10px 12px;
+}
+
+.map-controls input,
+.route-form input {
+  flex: 1 1 220px;
+}
+
+.map-controls p {
+  margin: 0;
+  color: #91a6c2;
+  font-size: 13px;
+}
+
+.route-form button {
+  background: #08c8e8;
+  border: 0;
+  border-radius: 8px;
+  color: #04121c;
+  font-weight: 600;
+  padding: 11px 16px;
+}
+
+.route-form button:disabled {
+  opacity: .6;
+}
+
+.route-error {
+  color: #ffc09e;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.map-notice {
+  color: #91a6c2;
+  font-size: 13px;
+}
+
+.route-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.route-card {
+  display: grid;
+  gap: 6px;
+  background: #0d1829;
+  border: 1px solid #263650;
+  border-left: 4px solid #f97316;
+  border-radius: 12px;
+  color: #e5eefb;
+  padding: 16px;
+  text-align: left;
+}
+
+.route-card.recommended {
+  border-left-color: #22c55e;
+}
+
+.route-card.selected {
+  background: #14263d;
+}
+
+.route-label {
+  color: #f97316;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.route-card.recommended .route-label {
+  color: #22c55e;
+}
+
 @media(max-width:1000px) {
   .content {
     padding: 25px;
