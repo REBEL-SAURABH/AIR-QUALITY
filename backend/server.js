@@ -369,9 +369,16 @@ app.get("/api/predict/station/:stationId", async (req, res) => {
     });
 
   } catch (error) {
+    // A request error without a response means the ML service is unreachable
+    if (axios.isAxiosError(error) && !error.response) {
+      return res.status(503).json({
+        error: "The ML prediction service is not running"
+      });
+    }
+
     res.status(500).json({
       error: "Station prediction failed",
-      details: error.response?.data || error.message
+      details: error.response?.data?.detail || error.message
     });
   }
 });

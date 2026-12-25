@@ -31,6 +31,18 @@ const api = axios.create({
 const format = value =>
   Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—'
 
+const predictionErrorMessage = body => {
+  if (!body?.error) return 'Prediction failed. Check that the backend is running.'
+
+  if (body.requiredRecords) {
+    return `${body.error}: ${body.availableRecords} available, ${body.requiredRecords} needed.`
+  }
+
+  return typeof body.details === 'string'
+    ? `${body.error}: ${body.details}`
+    : body.error
+}
+
 export default function App() {
   const [page, setPage] = useState('Dashboard')
   const [stations, setStations] = useState([])
@@ -129,10 +141,7 @@ export default function App() {
 
       await loadDashboard()
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        'Prediction failed. Check ML service and backend.'
-      )
+      setError(predictionErrorMessage(err.response?.data))
     } finally {
       setBusy(false)
     }
