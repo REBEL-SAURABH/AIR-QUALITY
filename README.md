@@ -106,14 +106,10 @@ Copy-Item backend/.env.example backend/.env
 The dataset is about 10 GB, so it is not in this repository. Put the station CSV files in `dataset/raw/`, install `ml/requirements.txt`, and run the scripts in `ml/preprocessing/` in this order: `clean_all_stations`, `combine_stations`, `prepare_model_data`, `feature_engineering`. Then, with MongoDB running, import the readings:
 
 ```powershell
-cd backend/scripts
-node importData.js
-node importBiharData.js
-cd ../..
+node backend/scripts/importAllIndia.js
 ```
 
-> [!WARNING]
-> The import scripts are for first-time setup. `importData.js` deletes the existing records of the stations it imports.
+This adds the newest 2,000 readings of each station and takes about 5 minutes. It never changes or deletes existing records.
 
 **3. Start** each service in its own terminal
 
@@ -155,5 +151,5 @@ venv\Scripts\python.exe ml/forecasting/plots.py
 
 - Forecasts cover the next hour only.
 - Sudden pollution spikes are still hard to predict.
-- The models were tested on 447 stations, but the app's database currently holds readings from 55. The other stations appear on the map without readings.
+- 7 of the 447 stations have no known coordinates, so they are missing from the map. Some stations stopped reporting before March 2023; the map marks their readings as old.
 - Map locations are city-level, not exact station positions.

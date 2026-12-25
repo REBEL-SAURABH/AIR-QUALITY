@@ -90,7 +90,8 @@ app.get('/api/station-locations', async (req, res) => {
     );
 
     const latestReadings = await collection.aggregate([
-      { $sort: { timestamp: -1 } },
+      // This order matches the index, so only one record per station is read
+      { $sort: { stationId: -1, timestamp: -1 } },
       {
         $group: {
           _id: '$stationId',
