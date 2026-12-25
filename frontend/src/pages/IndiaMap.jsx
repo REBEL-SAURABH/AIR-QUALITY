@@ -1,9 +1,8 @@
-
 import { useEffect, useState } from 'react'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-
-const API = 'http://localhost:5000/api'
+import { API_URL } from '../api'
+import { formatDate, formatDateTime } from '../format'
 
 
 const getPM25Color = (value) => {
@@ -28,7 +27,7 @@ export default function IndiaMap() {
 const [selectedState, setSelectedState] = useState('All')
 
   useEffect(() => {
-    fetch(`${API}/station-locations`)
+    fetch(`${API_URL}/station-locations`)
       .then(res => {
         if (!res.ok) throw new Error('Failed to load stations')
         return res.json()
@@ -126,7 +125,7 @@ const filteredStations = stations.filter(station => {
     <br />
     Reading date: {
       station.readingTime
-        ? new Date(station.readingTime).toLocaleString('en-IN')
+        ? formatDateTime(station.readingTime)
         : 'Unavailable'
     }
     {station.isOutdated && (
@@ -152,7 +151,7 @@ const filteredStations = stations.filter(station => {
         Note: Locations are approximate city-level coordinates, not exact
         monitoring station positions. Readings are historical, not live
         {latestReadingTime && (
-          <>; the newest is from {new Date(latestReadingTime).toLocaleDateString('en-IN')}</>
+          <>; the newest is from {formatDate(latestReadingTime)}</>
         )}
         . Hollow circles mark readings more than 30 days older than that.
       </p>

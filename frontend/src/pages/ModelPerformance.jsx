@@ -3,9 +3,8 @@ import { Activity, BrainCircuit, ChartLine } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts'
-import Stat from './Stat'
-
-const API = 'http://localhost:5000/api'
+import Stat from '../components/Stat'
+import { API_URL } from '../api'
 const BASELINE = 'Last reading'
 
 const COLORS = {
@@ -58,7 +57,7 @@ export default function ModelPerformance() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch(`${API}/model-metrics`)
+    fetch(`${API_URL}/model-metrics`)
       .then(res => {
         if (!res.ok) throw new Error('Model results are not available.')
         return res.json()

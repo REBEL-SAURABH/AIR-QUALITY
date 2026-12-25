@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import {
   MapContainer,
@@ -8,8 +7,8 @@ import {
   Polyline
 } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-
-const API = 'http://localhost:5000/api'
+import { API_URL } from '../api'
+import { formatDate } from '../format'
 
 function haversine(a, b) {
   const R = 6371
@@ -93,7 +92,7 @@ export default function RoutePlanner() {
       const [start, end, stationResponse] = await Promise.all([
         geocode(origin),
         geocode(destination),
-        fetch(`${API}/station-locations`)
+        fetch(`${API_URL}/station-locations`)
       ])
 
       if (!stationResponse.ok) {
@@ -219,7 +218,7 @@ export default function RoutePlanner() {
             Based on {selectedRoute.count} monitoring
             {selectedRoute.count === 1 ? ' station' : ' stations'} in places
             within about 5 km of the route. Readings are historical, up to{' '}
-            {new Date(route.latestReadingTime).toLocaleDateString('en-IN')}.
+            {formatDate(route.latestReadingTime)}.
           </p>
         </>
       ) : (
