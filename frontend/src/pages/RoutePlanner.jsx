@@ -6,11 +6,23 @@ import {
   Popup,
   Polyline
 } from 'react-leaflet'
+import L from 'leaflet'
+import markerIcon from 'leaflet/dist/images/marker-icon.png'
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet/dist/leaflet.css'
 import { API_URL } from '../api'
 import PlaceInput from '../components/PlaceInput'
 import { formatDate } from '../format'
 import { searchPlaces } from '../places'
+
+// Leaflet cannot find its own pin images in a production build
+const pin = L.icon({
+  ...L.Icon.Default.prototype.options,
+  iconUrl: markerIcon,
+  iconRetinaUrl: markerIcon2x,
+  shadowUrl: markerShadow
+})
 
 function haversine(a, b) {
   const R = 6371
@@ -240,11 +252,11 @@ export default function RoutePlanner() {
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <Marker position={route.start}>
+            <Marker position={route.start} icon={pin}>
               <Popup>Starting point</Popup>
             </Marker>
 
-            <Marker position={route.end}>
+            <Marker position={route.end} icon={pin}>
               <Popup>Destination</Popup>
             </Marker>
 

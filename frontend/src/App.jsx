@@ -29,7 +29,7 @@ export default function App() {
   const [page, setPage] = useState('Dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
   const [stations, setStations] = useState([])
-  const [station, setStation] = useState('AP007')
+  const [station, setStation] = useState('BR001')
   const [history, setHistory] = useState({ station: null, rows: [] })
   const [reloads, setReloads] = useState(0)
   const [predictions, setPredictions] = useState([])

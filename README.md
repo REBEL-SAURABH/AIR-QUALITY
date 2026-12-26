@@ -6,6 +6,8 @@
 
 **One-hour-ahead PM2.5 forecasts for Indian air-quality stations, using a GA-KELM + BI-LSTM hybrid model**
 
+[Open the live app](https://airguard-india.onrender.com) (free hosting: the first visit can take a minute or two to wake up)
+
 [Results](#results) • [How it works](#how-it-works) • [Run it locally](#run-it-locally) • [Retrain the models](#retrain-the-models) • [Limitations](#limitations)
 
 </div>

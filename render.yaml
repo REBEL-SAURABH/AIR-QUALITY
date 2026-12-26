@@ -34,8 +34,9 @@ services:
         sync: false
       - key: FRONTEND_URL
         value: https://airguard-india.onrender.com
+      # Cloudflare and Render's load balancer; with 1, visitors share request limits
       - key: TRUST_PROXY
-        value: 1
+        value: 2
       - key: ML_SERVICE_URL
         fromService:
           name: airguard-india-ml
