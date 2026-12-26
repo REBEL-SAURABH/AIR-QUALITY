@@ -236,8 +236,8 @@ export default function RoutePlanner() {
             style={{ height: '500px', width: '100%', borderRadius: '12px' }}
           >
             <TileLayer
-              attribution='&copy; OpenStreetMap contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, routes by <a href="https://project-osrm.org">OSRM</a>'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
             <Marker position={route.start}>

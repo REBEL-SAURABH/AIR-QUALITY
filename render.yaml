@@ -1,0 +1,71 @@
+# Hosting setup for render.com (Blueprint). Free plan; services sleep after
+# 15 minutes without visitors. MONGODB_URI is typed in on the Render dashboard.
+services:
+  - type: web
+    name: airguard-india-ml
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r ml/ml_service/requirements.txt
+    startCommand: uvicorn main:app --app-dir ml/ml_service --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    buildFilter:
+      paths: [ml/ml_service/**, ml/saved_models/**, render.yaml]
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      - key: ML_API_KEY
+        generateValue: true
+
+  - type: web
+    name: airguard-india-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --prefix backend --omit=dev
+    startCommand: node backend/server.js
+    healthCheckPath: /
+    buildFilter:
+      paths: [backend/**, dataset/**, ml/evaluation/forecast_metrics.json, render.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.1
+      - key: MONGODB_URI
+        sync: false
+      - key: FRONTEND_URL
+        value: https://airguard-india.onrender.com
+      - key: TRUST_PROXY
+        value: 1
+      - key: ML_SERVICE_URL
+        fromService:
+          name: airguard-india-ml
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: ML_API_KEY
+        fromService:
+          name: airguard-india-ml
+          type: web
+          envVarKey: ML_API_KEY
+
+  - type: web
+    name: airguard-india
+    runtime: static
+    buildCommand: npm ci --prefix frontend && VITE_API_URL="https://$API_HOST/api" npm run build --prefix frontend
+    staticPublishPath: frontend/dist
+    buildFilter:
+      paths: [frontend/**, render.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.1
+      - key: API_HOST
+        fromService:
+          name: airguard-india-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY

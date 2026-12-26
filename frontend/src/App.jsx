@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import {
   fetchHistory, fetchPrediction, fetchPredictions, fetchStations,
-  predictionErrorMessage
+  predictionErrorMessage, wakeServer
 } from './api'
 import Analytics from './pages/Analytics'
 import Dashboard from './pages/Dashboard'
@@ -35,6 +35,7 @@ export default function App() {
   const [predictions, setPredictions] = useState([])
   const [prediction, setPrediction] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isSlow, setIsSlow] = useState(false)
   const [predicting, setPredicting] = useState(false)
   const [error, setError] = useState('')
 
@@ -63,6 +64,7 @@ export default function App() {
   )
 
   useEffect(() => {
+    wakeServer()
     loadStations()
     loadPredictions()
   }, [loadStations, loadPredictions])
@@ -82,6 +84,16 @@ export default function App() {
       isCurrent = false
     }
   }, [station, reloads])
+
+  useEffect(() => {
+    if (!loading && !predicting) return
+
+    const timer = setTimeout(() => setIsSlow(true), 6000)
+    return () => {
+      clearTimeout(timer)
+      setIsSlow(false)
+    }
+  }, [loading, predicting])
 
   const refresh = () => {
     setLoading(true)
@@ -185,6 +197,12 @@ export default function App() {
             <div className="error-message">
               {error}
               <button aria-label="Dismiss" onClick={() => setError('')}>×</button>
+            </div>
+          )}
+
+          {isSlow && (
+            <div className="notice" role="status">
+              The server is waking up. This can take a minute or two after a quiet period.
             </div>
           )}
 

@@ -5,16 +5,71 @@ const fs = require('fs');
 const path = require('path');
 const csv = require('csv-parser');
 const mongoose = require("mongoose");
+const { rateLimit } = require("express-rate-limit");
 
-const AirQuality = require("./models/AirQuality");
 const Prediction = require("./models/Prediction");
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+// Settings come from environment variables; see .env.example
+const {
+  // Websites that may call this API, separated by commas
+  FRONTEND_URL = "http://localhost:5173",
+  // Shared secret, so that only this backend can use the ML service
+  ML_API_KEY,
+  // Proxies in front of the server; needed to see each visitor's own address
+  TRUST_PROXY = 0,
+  // Generous, because a free ML server can take a minute to wake up
+  ML_TIMEOUT_MS = 100000,
+  // The data is historical, so lists can be reused for a while
+  CACHE_MS = 10 * 60 * 1000
+} = process.env;
 
-const ML_URL = process.env.ML_SERVICE_URL;
+app.disable("x-powered-by");
+app.set("trust proxy", Number(TRUST_PROXY));
+app.use(cors({ origin: FRONTEND_URL.split(",").map((url) => url.trim()) }));
+
+const limitTo = (limit) => rateLimit({
+  windowMs: 60 * 1000,
+  limit,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please wait a minute and try again." }
+});
+app.use("/api", limitTo(120));
+
+// A host name without http:// is accepted too, as some hosting services give only that
+const mlAddress = process.env.ML_SERVICE_URL || "";
+const ml = axios.create({
+  baseURL: mlAddress.includes("://") ? mlAddress : `https://${mlAddress}`,
+  headers: ML_API_KEY ? { "X-API-Key": ML_API_KEY } : {}
+});
+
+// Visitors get a short message; the details stay in the server log
+const serverError = (res, message, error) => {
+  console.error(`${message}:`, error.message);
+  res.status(500).json({ error: message });
+};
+
+// Remembers a result for CACHE_MS. Errors are not remembered.
+const cached = (load) => {
+  let result, expires = 0;
+  return () => {
+    if (!result || Date.now() >= expires) {
+      expires = Date.now() + Number(CACHE_MS);
+      const current = result = load();
+      current.catch(() => {
+        if (result === current) result = undefined;
+      });
+    }
+    return result;
+  };
+};
+
+app.param("stationId", (req, res, next, id) => {
+  if (/^[A-Z]{2}\d{3}$/.test(id)) return next();
+  res.status(400).json({ error: "Unknown station ID" });
+});
 
 // Backend health
 app.get("/", (req, res) => {
@@ -23,30 +78,23 @@ app.get("/", (req, res) => {
 
 // Complete health check
 app.get("/api/health", async (req, res) => {
-  try {
-    const response = await axios.get(`${ML_URL}/health`);
+  const isConnected = mongoose.connection.readyState === 1;
+  const mlHealth = await ml.get("/health", { timeout: 10000 })
+    .then((response) => response.data)
+    .catch(() => null);
 
-    res.json({
-      backend: "healthy",
-      database: mongoose.connection.readyState === 1
-        ? "connected" : "disconnected",
-      ml_service: response.data
-    });
-  } catch (error) {
-    res.status(503).json({
-      backend: "healthy",
-      database: mongoose.connection.readyState === 1
-        ? "connected" : "disconnected",
-      ml_service: "unavailable"
-    });
-  }
+  res.status(isConnected && mlHealth ? 200 : 503).json({
+    backend: "healthy",
+    database: isConnected ? "connected" : "disconnected",
+    ml_service: mlHealth || "unavailable"
+  });
 });
 
 // Readings this much older than the newest one are not comparable with it
 const OUTDATED_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 // Name and position of every station, from the station list CSV
-const readStationInfo = () => new Promise((resolve, reject) => {
+const readStationInfo = cached(() => new Promise((resolve, reject) => {
   const filePath = path.join(
     __dirname,
     '../dataset/processed/stations_coordinates.csv'
@@ -69,132 +117,78 @@ const readStationInfo = () => new Promise((resolve, reject) => {
     })
     .on('end', () => resolve(results))
     .on('error', reject);
-});
+}));
 
 // GET station locations with latest historical PM2.5 readings
+const loadStationLocations = cached(async () => {
+  // Stations without coordinates cannot be placed on the map
+  const stations = (await readStationInfo())
+    .filter(({ latitude, longitude }) =>
+      Number.isFinite(latitude) && Number.isFinite(longitude)
+    )
+    .map(station => ({ ...station, pm25: null, readingTime: null }));
+
+  // Get latest PM2.5 reading for each station
+  const collection = mongoose.connection.collection(
+    'historical_air_quality'
+  );
+
+  const latestReadings = await collection.aggregate([
+    // This order matches the index, so only one record per station is read
+    { $sort: { stationId: -1, timestamp: -1 } },
+    {
+      $group: {
+        _id: '$stationId',
+        pm25: { $first: '$pm25' },
+        readingTime: { $first: '$timestamp' }
+      }
+    }
+  ]).toArray();
+
+  const readingMap = new Map(
+    latestReadings.map(item => [
+      item._id,
+      {
+        pm25: item.pm25,
+        readingTime: item.readingTime
+      }
+    ])
+  );
+
+  const newestTime = latestReadings.reduce(
+    (newest, item) => Math.max(newest, item.readingTime.getTime()),
+    0
+  );
+
+  // Merge coordinates and readings
+  const updatedStations = stations.map(station => {
+    const reading = readingMap.get(station.stationId);
+
+    return {
+      ...station,
+      ...reading,
+      isOutdated: reading
+        ? newestTime - reading.readingTime.getTime() > OUTDATED_AFTER_MS
+        : false
+    };
+  });
+
+  return {
+    success: true,
+    total: updatedStations.length,
+    stationsWithReadings: updatedStations.filter(
+      station => station.pm25 != null
+    ).length,
+    latestReadingTime: newestTime ? new Date(newestTime) : null,
+    stations: updatedStations
+  };
+});
+
 app.get('/api/station-locations', async (req, res) => {
   try {
-    // Stations without coordinates cannot be placed on the map
-    const stations = (await readStationInfo())
-      .filter(({ latitude, longitude }) =>
-        Number.isFinite(latitude) && Number.isFinite(longitude)
-      )
-      .map(station => ({ ...station, pm25: null, readingTime: null }));
-
-    // Get latest PM2.5 reading for each station
-    const collection = mongoose.connection.collection(
-      'historical_air_quality'
-    );
-
-    const latestReadings = await collection.aggregate([
-      // This order matches the index, so only one record per station is read
-      { $sort: { stationId: -1, timestamp: -1 } },
-      {
-        $group: {
-          _id: '$stationId',
-          pm25: { $first: '$pm25' },
-          readingTime: { $first: '$timestamp' }
-        }
-      }
-    ]).toArray();
-
-    const readingMap = new Map(
-      latestReadings.map(item => [
-        item._id,
-        {
-          pm25: item.pm25,
-          readingTime: item.readingTime
-        }
-      ])
-    );
-
-    const newestTime = latestReadings.reduce(
-      (newest, item) => Math.max(newest, item.readingTime.getTime()),
-      0
-    );
-
-    // Merge coordinates and readings
-    const updatedStations = stations.map(station => {
-      const reading = readingMap.get(station.stationId);
-
-      return {
-        ...station,
-        ...reading,
-        isOutdated: reading
-          ? newestTime - reading.readingTime.getTime() > OUTDATED_AFTER_MS
-          : false
-      };
-    });
-
-    res.json({
-      success: true,
-      total: updatedStations.length,
-      stationsWithReadings: updatedStations.filter(
-        station => station.pm25 != null
-      ).length,
-      latestReadingTime: newestTime ? new Date(newestTime) : null,
-      stations: updatedStations
-    });
-
+    res.json(await loadStationLocations());
   } catch (error) {
-    console.error('Station locations error:', error);
-
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
-});
-
-// Save air quality record
-app.post("/api/air-quality", async (req, res) => {
-  try {
-    const record = await AirQuality.create(req.body);
-    res.status(201).json({
-      message: "Air quality record saved",
-      data: record
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-});
-
-// Get station air quality history
-app.get("/api/air-quality/:stationId", async (req, res) => {
-  try {
-    const records = await AirQuality.find({
-      stationId: req.params.stationId
-    }).sort({ timestamp: -1 }).limit(100);
-
-    res.json(records);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Predict PM2.5 using Python ML service
-app.post("/api/predict", async (req, res) => {
-  try {
-    const response = await axios.post(
-      `${ML_URL}/predict`,
-      req.body
-    );
-
-    const prediction = await Prediction.create({
-      stationId: req.body.stationId || "unknown",
-      predictedPM25: response.data.prediction.hybrid_prediction
-    });
-
-    res.json({
-      message: "Prediction successful",
-      prediction: response.data,
-      savedRecord: prediction
-    });
-  } catch (error) {
-    res.status(500).json({
-      error: "Prediction failed",
-      details: error.response?.data || error.message
-    });
+    serverError(res, "Could not load the station map", error);
   }
 });
 
@@ -219,51 +213,55 @@ app.get("/api/predictions", async (req, res) => {
 
     res.json(history);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    serverError(res, "Could not load past predictions", error);
   }
 });
 
 // Get all available stations
+const loadStations = cached(async () => {
+  const stations = await mongoose.connection
+    .collection("historical_air_quality")
+    .aggregate([
+      {
+        $group: {
+          _id: "$stationId",
+          totalRecords: { $sum: 1 },
+          latestDate: { $max: "$timestamp" }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          stationId: "$_id",
+          totalRecords: 1,
+          latestDate: 1
+        }
+      },
+      { $sort: { stationId: 1 } }
+    ])
+    .toArray();
+
+  // The list still works without names if the CSV cannot be read
+  const info = await readStationInfo().catch((error) => {
+    console.error("Station names unavailable:", error.message);
+    return [];
+  });
+  const names = new Map(info.map((item) => [item.stationId, item]));
+
+  return {
+    totalStations: stations.length,
+    stations: stations.map((station) => {
+      const { city, state, location } = names.get(station.stationId) || {};
+      return { ...station, city, state, location };
+    })
+  };
+});
+
 app.get("/api/stations", async (req, res) => {
   try {
-    const stations = await mongoose.connection
-      .collection("historical_air_quality")
-      .aggregate([
-        {
-          $group: {
-            _id: "$stationId",
-            totalRecords: { $sum: 1 },
-            latestDate: { $max: "$timestamp" }
-          }
-        },
-        {
-          $project: {
-            _id: 0,
-            stationId: "$_id",
-            totalRecords: 1,
-            latestDate: 1
-          }
-        },
-        { $sort: { stationId: 1 } }
-      ])
-      .toArray();
-
-    // The list still works without names if the CSV cannot be read
-    const info = await readStationInfo().catch((error) => {
-      console.error("Station names unavailable:", error.message);
-      return [];
-    });
-    const names = new Map(info.map((item) => [item.stationId, item]));
-
-    res.json({
-      totalStations: stations.length,
-      stations: stations.map((station) => {
-        const { city, state, location } = names.get(station.stationId) || {};
-        return { ...station, city, state, location };
-      })
-    });
+    res.json(await loadStations());
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    serverError(res, "Could not load the stations", error);
   }
 });
 
@@ -272,7 +270,11 @@ app.get("/api/stations/:stationId/history", async (req, res) => {
   try {
     const records = await mongoose.connection
       .collection("historical_air_quality")
-      .find({ stationId: req.params.stationId })
+      // The page only plots PM2.5, so the sensor values are not sent
+      .find(
+        { stationId: req.params.stationId },
+        { projection: { _id: 0, timestamp: 1, pm25: 1 } }
+      )
       .sort({ timestamp: -1 })
       .limit(100)
       .toArray();
@@ -286,12 +288,12 @@ app.get("/api/stations/:stationId/history", async (req, res) => {
       records
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    serverError(res, "Could not load the readings", error);
   }
 });
 
-// Predict using latest 24 station records
-app.get("/api/predict/station/:stationId", async (req, res) => {
+// Predict using latest 24 station records. POST, because it saves the forecast
+app.post("/api/predict/station/:stationId", limitTo(20), async (req, res) => {
   try {
     const stationId = req.params.stationId;
 
@@ -314,13 +316,13 @@ app.get("/api/predict/station/:stationId", async (req, res) => {
     records.reverse();
 
     // The ML service picks the inputs it needs by name
-    const mlResponse = await axios.post(`${ML_URL}/predict`, {
+    const mlResponse = await ml.post("/predict", {
       records: records.map(({ timestamp, pm25, features }) => ({
         timestamp,
         pm25,
         features
       }))
-    });
+    }, { timeout: Number(ML_TIMEOUT_MS) });
 
     const predictionData = mlResponse.data;
 
@@ -340,18 +342,20 @@ app.get("/api/predict/station/:stationId", async (req, res) => {
     });
 
   } catch (error) {
-    // A request error without a response means the ML service is unreachable
-    if (axios.isAxiosError(error) && !error.response) {
+    // No response, or a gateway error, means the ML service cannot be reached
+    if (axios.isAxiosError(error) && !(error.response?.status < 502)) {
+      console.error("ML service unreachable:", error.message);
       return res.status(503).json({
-        error: "The ML prediction service is not running"
+        error: "The ML prediction service is not available. Try again in a minute."
       });
     }
 
-    res.status(500).json({
-      error: "Station prediction failed",
-      details: error.response?.data?.detail || error.message
-    });
+    serverError(res, "Station prediction failed", error);
   }
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: "Not found" });
 });
 
 module.exports = app;

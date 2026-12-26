@@ -1,10 +1,12 @@
 """AirGuard ML API: next-hour PM2.5 forecast from a station's last 24 records."""
 
+import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from forecaster import SENSORS, SEQ_LEN, HybridForecaster
@@ -24,7 +26,8 @@ app = FastAPI(
 
 class Record(BaseModel):
     timestamp: datetime
-    pm25: float = Field(ge=0, allow_inf_nan=False)
+    # The dataset never goes above 1000
+    pm25: float = Field(ge=0, le=1000, allow_inf_nan=False)
     features: dict[str, float | None] = {}
 
 
@@ -49,7 +52,14 @@ def health():
     return {"status": "healthy", "models_loaded": True}
 
 
-@app.post("/predict")
+def check_key(x_api_key: str = Header("")):
+    """On the public internet only our backend may ask for forecasts."""
+    key = os.environ.get("ML_API_KEY")
+    if key and not secrets.compare_digest(x_api_key.encode(), key.encode()):
+        raise HTTPException(401, "Missing or wrong API key")
+
+
+@app.post("/predict", dependencies=[Depends(check_key)])
 def predict(request: PredictionRequest):
     records = request.records
     hours = np.array([[india_hour(r.timestamp) for r in records]])

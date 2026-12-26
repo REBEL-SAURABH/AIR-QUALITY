@@ -9,9 +9,9 @@ import pandas as pd
 import torch
 import torch.nn.functional as F
 
+from bilstm_model import BiLSTM, to_forecaster
 from data import MODEL_DIR, RESULT_DIR, Dataset, metrics
-from forecaster import (BiLSTM, BiLSTMForecaster, fit_sensor_stats,
-                        sequence_inputs, window_scale)
+from forecaster import fit_sensor_stats, sequence_inputs, window_scale
 
 BATCH_SIZE = 512
 MAX_CHANGE = 3.0  # limits the pull of sensor spikes on the fit
@@ -78,7 +78,7 @@ def main():
             schedule.step()
             total += loss.item()
 
-        result = metrics(val_actual, BiLSTMForecaster(model, stats).predict(*val_inputs))
+        result = metrics(val_actual, to_forecaster(model.state_dict(), stats).predict(*val_inputs))
         score = (result["RMSE"] / baseline["RMSE"] + result["MAE"] / baseline["MAE"]) / 2
         print(f"Epoch {epoch + 1}/{args.epochs}  loss {total / steps:.5f}  "
               f"val RMSE {result['RMSE']:.3f}  MAE {result['MAE']:.3f}  "
@@ -94,7 +94,7 @@ def main():
                 break
 
     model.load_state_dict(best_state)
-    BiLSTMForecaster(model, stats).save(MODEL_DIR / f"{args.name}.pth", config)
+    to_forecaster(model.state_dict(), stats).save(MODEL_DIR / f"{args.name}.npz")
     pd.DataFrame([
         {"Model": "Last reading", **baseline}, {"Model": "BI-LSTM v3", **best_result}
     ]).to_csv(RESULT_DIR / f"{args.name}_validation.csv", index=False)

@@ -14,7 +14,7 @@ def main():
     inputs, actual = data.windows(data.rows("val", per_station=120, seed=7))
     baseline = metrics(actual, inputs[0][:, -1])
     kelm = KELM.load(MODEL_DIR / "ga_kelm_v3.npz").predict(*inputs)
-    bilstm = BiLSTMForecaster.load(MODEL_DIR / "bilstm_v3.pth").predict(*inputs)
+    bilstm = BiLSTMForecaster.load(MODEL_DIR / "bilstm_v3.npz").predict(*inputs)
 
     def score(weight):
         """RMSE and MAE count equally, each relative to the last-reading baseline."""

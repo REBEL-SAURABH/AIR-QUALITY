@@ -66,6 +66,7 @@ def test_missing_sensors_are_allowed():
 
 @pytest.mark.parametrize("records", [
     [], make_records(count=23), make_records(count=25), make_records(pm25=-5),
+    make_records(pm25=1001),
 ])
 def test_invalid_records_are_rejected(records):
     assert predict(records).status_code == 422
@@ -84,3 +85,32 @@ def test_gaps_and_scale():
     hours = np.array([[0, 1, 5]])
     assert hour_gaps(hours, np.array([6])).tolist() == [[1, 4, 1]]
     assert window_scale(np.array([[20.0, 40.0]])).tolist() == [10 + (30 + 40) / 2]
+
+
+def test_the_api_key_is_required_when_one_is_set(monkeypatch):
+    monkeypatch.setenv("ML_API_KEY", "right")
+    body = {"records": make_records()}
+
+    assert client.post("/predict", json=body).status_code == 401
+    assert client.post("/predict", json=body, headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.post("/predict", json=body, headers={"X-API-Key": "right"}).status_code == 200
+    assert client.get("/health").status_code == 200
+
+
+def test_numpy_bilstm_matches_pytorch():
+    """The service runs the network without PyTorch; both must agree."""
+    torch = pytest.importorskip("torch")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "forecasting"))
+    from bilstm_model import BiLSTM, to_forecaster
+
+    torch.manual_seed(0)
+    model = BiLSTM(input_size=5, hidden_size=8).eval()
+    # The last layer starts at zero, which would hide any difference
+    torch.nn.init.normal_(model.head[-1].weight)
+    x = torch.randn(6, 24, 5)
+
+    with torch.no_grad():
+        expected = model(x).numpy()
+    actual = to_forecaster(model.state_dict(), {}).network(x.numpy())
+    assert np.abs(expected).max() > 0.01
+    assert actual == pytest.approx(expected, abs=1e-5)

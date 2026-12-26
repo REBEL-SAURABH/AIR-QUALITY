@@ -148,6 +148,10 @@ npm --prefix frontend run lint
 
 The backend tests need no database or ML service. The ML tests need `ml/requirements.txt`.
 
+## Deploy
+
+[`render.yaml`](render.yaml) describes the three services for [Render](https://render.com)'s free plan. The database can be a free MongoDB Atlas cluster: load it by running `importAllIndia.js` with `MONGODB_URI` set to its address, and use 1,000 readings per station to stay under its 0.5 GB limit. The live service runs the BI-LSTM with NumPy instead of PyTorch, which cuts its memory from about 270 MB to 65 MB.
+
 ## Retrain the models
 
 Run these in order after preprocessing. BI-LSTM training takes about 20 minutes on a laptop CPU.

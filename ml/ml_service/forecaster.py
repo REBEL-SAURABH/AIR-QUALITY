@@ -12,8 +12,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-import torch
-import torch.nn as nn
 
 SEQ_LEN = 24
 
@@ -166,55 +164,72 @@ class KELM:
 
 # ================= BI-LSTM =================
 
-class BiLSTM(nn.Module):
-
-    def __init__(self, input_size, hidden_size=64, num_layers=2, dropout=0.1):
-        super().__init__()
-        self.lstm = nn.LSTM(
-            input_size, hidden_size, num_layers,
-            batch_first=True, bidirectional=True, dropout=dropout,
-        )
-        self.head = nn.Sequential(
-            nn.Linear(hidden_size * 2, 32), nn.ReLU(),
-            nn.Dropout(dropout), nn.Linear(32, 1),
-        )
-        # Start from "no change", i.e. the persistence forecast
-        nn.init.zeros_(self.head[-1].weight)
-        nn.init.zeros_(self.head[-1].bias)
-
-    def forward(self, x):
-        _, (hidden, _) = self.lstm(x)
-        # Last layer's final state in each direction: both have read all 24 steps
-        return self.head(torch.cat([hidden[-2], hidden[-1]], dim=1)).squeeze(1)
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
 
 
 class BiLSTMForecaster:
+    """Runs the trained BI-LSTM with NumPy, so the service does not need PyTorch.
 
-    def __init__(self, model, stats):
-        self.model = model.eval()
-        self.stats = stats
+    The network is defined and trained in ml/forecasting/bilstm_model.py.
+    """
+
+    def __init__(self, arrays):
+        self.arrays = arrays
 
     @classmethod
     def load(cls, path):
-        saved = torch.load(path, map_location="cpu", weights_only=True)
-        model = BiLSTM(**saved["config"])
-        model.load_state_dict(saved["state"])
-        return cls(model, {k: v.numpy() for k, v in saved["stats"].items()})
+        with np.load(path) as data:
+            return cls({key: data[key] for key in data.files})
 
-    def save(self, path, config):
-        torch.save({
-            "config": config,
-            "state": self.model.state_dict(),
-            "stats": {k: torch.tensor(v) for k, v in self.stats.items()},
-        }, path)
+    def save(self, path):
+        np.savez_compressed(path, **self.arrays)
+
+    @property
+    def stats(self):
+        return {k[6:]: v for k, v in self.arrays.items() if k.startswith("stats_")}
+
+    def read_sequence(self, x, layer, direction):
+        """One LSTM layer in one direction: its output at every step, and the last one."""
+        name = f"l{layer}" + ("_reverse" if direction == "backward" else "")
+        a = self.arrays
+        size = a[f"lstm.weight_hh_{name}"].shape[1]
+        from_input = (x @ a[f"lstm.weight_ih_{name}"].T
+                      + a[f"lstm.bias_ih_{name}"] + a[f"lstm.bias_hh_{name}"])
+        from_hidden = a[f"lstm.weight_hh_{name}"].T
+
+        hidden = np.zeros((len(x), size), dtype=np.float32)
+        cell = np.zeros_like(hidden)
+        outputs = np.empty((len(x), x.shape[1], size), dtype=np.float32)
+        steps = range(x.shape[1])
+        for t in steps if direction == "forward" else reversed(steps):
+            gates = from_input[:, t] + hidden @ from_hidden
+            let_in, keep, new, out = np.split(gates, 4, axis=1)
+            cell = sigmoid(keep) * cell + sigmoid(let_in) * np.tanh(new)
+            hidden = sigmoid(out) * np.tanh(cell)
+            outputs[:, t] = hidden
+        return outputs, hidden
+
+    def network(self, x):
+        a = self.arrays
+        layers = sum(key.startswith("lstm.weight_ih") for key in a) // 2
+        for layer in range(layers):
+            forward, last_forward = self.read_sequence(x, layer, "forward")
+            backward, last_backward = self.read_sequence(x, layer, "backward")
+            x = np.concatenate([forward, backward], axis=2)
+
+        both = np.concatenate([last_forward, last_backward], axis=1)
+        middle = np.maximum(both @ a["head.0.weight"].T + a["head.0.bias"], 0)
+        return (middle @ a["head.3.weight"].T + a["head.3.bias"])[:, 0]
 
     def predict(self, pm, sensors, hours, target_hour, chunk=4096):
+        stats = self.stats
         outputs = []
-        with torch.no_grad():
-            for i in range(0, len(pm), chunk):
-                s = slice(i, i + chunk)
-                x = sequence_inputs(pm[s], sensors[s], hours[s], target_hour[s], self.stats)
-                outputs.append(self.model(torch.from_numpy(x)).numpy())
+        for i in range(0, len(pm), chunk):
+            s = slice(i, i + chunk)
+            outputs.append(self.network(
+                sequence_inputs(pm[s], sensors[s], hours[s], target_hour[s], stats)
+            ))
         return to_pm25(np.concatenate(outputs), pm)
 
 
@@ -226,7 +241,7 @@ class HybridForecaster:
     def __init__(self, model_dir):
         model_dir = Path(model_dir)
         self.kelm = KELM.load(model_dir / "ga_kelm_v3.npz")
-        self.bilstm = BiLSTMForecaster.load(model_dir / "bilstm_v3.pth")
+        self.bilstm = BiLSTMForecaster.load(model_dir / "bilstm_v3.npz")
         self.weights = json.loads((model_dir / "hybrid_weights_v3.json").read_text())
 
     def predict(self, pm, sensors, hours, target_hour):
